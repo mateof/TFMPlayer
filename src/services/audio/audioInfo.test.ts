@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAudioInfoDto } from '@/services/api/v1';
 import type { Track } from '@/types/models';
 
+import { HttpClient } from '@/services/api/v1/http';
+
 const features = new Set<string>();
+let peeked: { http: HttpClient } | null = null;
 const audioInfo = vi.fn<(channelId: string, body: { fileIds: string[]; collectionId?: string }) => Promise<ApiAudioInfoDto[]>>();
 
 vi.mock('@/services/api/client', () => ({
@@ -13,10 +16,11 @@ vi.mock('@/services/server/capabilities', () => ({
 }));
 vi.mock('@/services/api/v1', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/api/v1')>()),
-  getV1Api: async () => ({ audio: { audioInfo } })
+  getV1Api: async () => ({ audio: { audioInfo } }),
+  peekV1Api: () => peeked
 }));
 
-import { __resetAudioInfo, audioDetailsFor, audioDetailsLabel, loadAudioInfo, withAudioDetails } from './audioInfo';
+import { __resetAudioInfo, audioCoverSrc, audioDetailsFor, audioDetailsLabel, loadAudioInfo, withAudioDetails } from './audioInfo';
 
 const answer = (ids: string[]): ApiAudioInfoDto[] =>
   ids.map((id) => ({
@@ -102,5 +106,15 @@ describe('audio info', () => {
     const cue = track({ clip: { start: 0, end: 10, cueId: 'c', number: 1 } });
     expect(withAudioDetails(cue)).toBe(cue);
     expect(withAudioDetails(track({ isLocalFile: true }))).toEqual(track({ isLocalFile: true }));
+  });
+
+  it('gives the cover as an image source with the API key', () => {
+    const details = { coverUrl: 'http://me:8080/api/v1/channels/42/messages/900/thumbnail' };
+    peeked = null;
+    expect(audioCoverSrc(details)).toBeUndefined();
+    peeked = { http: new HttpClient({ baseUrl: 'http://me:8080', apiKey: 'k' }) };
+    expect(audioCoverSrc(details)).toBe('http://me:8080/api/v1/channels/42/messages/900/thumbnail?apiKey=k');
+    expect(audioCoverSrc({ title: 'No cover' })).toBeUndefined();
+    peeked = null;
   });
 });
