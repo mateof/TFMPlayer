@@ -6,7 +6,20 @@ vi.mock('@/services/api/client', () => ({
   buildStreamUrlSync: (ch: string, id: string) => `http://server/api/mobile/stream/tfm/${ch}/${id}`,
   buildLocalStreamUrlSync: (p: string) => `http://server/api/mobile/stream/local?path=${p}`
 }));
-vi.mock('@/services/server/capabilities', () => ({ serverCapabilities: { has: async () => false } }));
+const server = vi.hoisted(() => ({
+  sync: false,
+  player: {
+    addFavorite: (async () => {}) as (track: unknown) => Promise<void>,
+    removeFavorite: (async () => {}) as (key: string) => Promise<void>,
+    favoriteKeys: async () => [] as string[],
+    favorites: async () => ({ items: [] as unknown[], total: 0, page: 1, pageSize: 500 })
+  }
+}));
+vi.mock('@/services/server/capabilities', () => ({ serverCapabilities: { has: async () => server.sync } }));
+vi.mock('@/services/api/v1', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/api/v1')>()),
+  getV1Api: async () => ({ player: server.player })
+}));
 
 import { fromApiTrack, toApiTrack, trackKey } from './playerTrack';
 import { favoritesService, useFavoritesStore } from './FavoritesService';
@@ -46,6 +59,7 @@ describe('message tracks', () => {
 
 describe('favoritesService without the server', () => {
   beforeEach(async () => {
+    server.sync = false;
     await db.apiCache.clear();
     favoritesService.__reset();
   });
@@ -57,5 +71,37 @@ describe('favoritesService without the server', () => {
     expect((await favoritesService.list()).map((t) => t.fileId)).toEqual(['f1']);
     expect(await favoritesService.toggle(track())).toBe(false);
     expect(await favoritesService.list()).toEqual([]);
+  });
+});
+
+describe('cue sheet tracks in the shared player data', () => {
+  const cueTrack = (number: number) => track({ title: `T${number}`, clip: { start: number * 10, end: null, cueId: 'sheet', number } });
+
+  beforeEach(async () => {
+    server.sync = true;
+    await db.apiCache.clear();
+    favoritesService.__reset();
+  });
+
+  it('keeps cue favourites on the device and the rest on the server', async () => {
+    const added: string[] = [];
+    server.player.addFavorite = async (dto) => { added.push((dto as { fileId: string }).fileId); };
+    server.player.favoriteKeys = async () => ['channel:42:other'];
+    await favoritesService.load();
+
+    expect(await favoritesService.toggle(cueTrack(2))).toBe(true);
+    expect(await favoritesService.toggle(track())).toBe(true);
+    // Only the whole file went to the server
+    expect(added).toEqual(['f1']);
+    const keys = useFavoritesStore.getState().keys;
+    expect(keys.has('cue:42:sheet:2')).toBe(true);
+    expect(keys.has('channel:42:f1')).toBe(true);
+
+    // After a reload the cue favourite is still there, next to the server's
+    await favoritesService.load(true);
+    expect(useFavoritesStore.getState().keys.has('cue:42:sheet:2')).toBe(true);
+    expect(useFavoritesStore.getState().keys.has('channel:42:other')).toBe(true);
+    const list = await favoritesService.list();
+    expect(list.map((t) => t.clip?.number)).toEqual([2]);
   });
 });

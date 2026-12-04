@@ -27,7 +27,10 @@ export type ServerFeature =
   | 'messages.content'
   // Shared player data (favourite tracks, history, resume) and v1 transcoding
   | 'player.sync'
-  | 'audio.transcode';
+  | 'audio.transcode'
+  // Cue sheets (an album in one file) and the audio details Telegram keeps
+  | 'files.cue'
+  | 'files.audioInfo';
 
 export interface ServerCapabilities {
   apiVersion: number;

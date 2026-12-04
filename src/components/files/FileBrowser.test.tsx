@@ -27,7 +27,16 @@ vi.mock('@tanstack/react-virtual', () => ({
   })
 }));
 
+// Cue sheets come from the server: fake its answers, keep the conversion real
+const cueApi = vi.hoisted(() => ({ listCueFiles: vi.fn(), loadCueSheet: vi.fn() }));
+vi.mock('@/services/cue/cueSheets', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/cue/cueSheets')>()),
+  listCueFiles: cueApi.listCueFiles,
+  loadCueSheet: cueApi.loadCueSheet
+}));
+
 import { FileBrowser, type FileSource } from './FileBrowser';
+import { useAudioInfoStore } from '@/services/audio/audioInfo';
 
 const file = (i: number, category: ChannelFile['category'] = 'Audio'): ChannelFile => ({
   id: `id${i}`,
@@ -129,6 +138,55 @@ function fakeManager(operations: ManageOperation[]): FileManagerTarget {
     thumbnailUrl: () => undefined
   } as FileManagerTarget;
 }
+
+describe('FileBrowser music details', () => {
+  const cueFile: ChannelFile = { ...file(9, 'Document'), name: 'Album.cue', type: '.cue' };
+  const audioDto = {
+    id: 'flac1', name: 'Album.flac', path: '/', parentId: null, isFile: true, hasChildren: false, size: 1, sizeText: '1 B',
+    type: '.flac', category: 'Audio', dateCreated: '', dateModified: '', messageId: 3, isSplit: false, md5Hash: null,
+    xxHash: null, streamUrl: null, downloadUrl: null
+  };
+
+  it('shows no cue albums when the server cannot read cue sheets', async () => {
+    cueApi.listCueFiles.mockReset();
+    renderBrowser();
+    await waitFor(() => expect(screen.getByText('3 files')).toBeTruthy());
+    expect(cueApi.listCueFiles).not.toHaveBeenCalled();
+    expect(screen.queryByText('Album (cue sheet)')).toBeNull();
+  });
+
+  it('lists the cue sheets of the folder as albums and opens their tracks', async () => {
+    cueApi.listCueFiles.mockReset().mockResolvedValue([cueFile]);
+    cueApi.loadCueSheet.mockReset().mockResolvedValue({
+      id: 'id9', name: 'Album.cue', title: 'Live', performer: 'Band', missingFiles: ['Disc2.flac'],
+      tracks: [
+        { number: 1, title: 'Opening', start: 0, end: 125, fileName: 'Album.flac', file: audioDto },
+        { number: 2, title: 'Gone', start: 125, end: null, fileName: 'Disc2.flac', file: null }
+      ]
+    });
+    renderBrowser({ cue: { kind: 'channel', channelId: '1', channelName: 'x' } });
+
+    fireEvent.click(await screen.findByText('Album.cue'));
+    const dialog = await screen.findByRole('dialog', { name: 'Live' });
+    expect(cueApi.loadCueSheet).toHaveBeenCalledWith({ kind: 'channel', channelId: '1', channelName: 'x' }, cueFile, expect.anything());
+    expect(dialog.textContent).toContain('Opening');
+    expect(dialog.textContent).toContain('2:05');
+    expect(dialog.textContent).toContain('Disc2.flac');
+    // The track without its file cannot be played
+    const [gone, queueGone] = screen.getAllByRole('button', { name: /Gone/ }) as HTMLButtonElement[];
+    expect(gone.disabled).toBe(true);
+    expect(queueGone.disabled).toBe(true);
+    expect((screen.getAllByRole('button', { name: /Opening/ })[0] as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('names audio rows with the Telegram details when known', async () => {
+    useAudioInfoStore.setState({ infos: { '1:id2': { title: 'Song', performer: 'Band', duration: 61 } } });
+    renderBrowser({ audioInfo: { channelId: '1' } });
+    expect(await screen.findByText('Band – Song')).toBeTruthy();
+    expect(screen.getByText('song3.mp3')).toBeTruthy();
+    useAudioInfoStore.setState({ infos: {} });
+  });
+});
 
 describe('FileBrowser Manage mode', () => {
   it('is not offered without a manager (old servers)', async () => {

@@ -2,6 +2,7 @@ import { channelsApi } from '@/services/api/channels.api';
 import { localFilesApi } from '@/services/api/localFiles.api';
 import { buildLocalStreamUrlSync } from '@/services/api/client';
 import { fileToTrack } from '@/utils/channelTracks';
+import { trackUid } from '@/services/player/playerTrack';
 import type { ChannelFile, Track } from '@/types/models';
 
 const PAGE_SIZE = 100;
@@ -113,8 +114,10 @@ export function dedupeTracks(tracks: Track[]): Track[] {
   const seen = new Set<string>();
   const result: Track[] = [];
   for (const track of tracks) {
-    if (seen.has(track.fileId)) continue;
-    seen.add(track.fileId);
+    // Cue sheet tracks share their file: tell them apart
+    const key = trackUid(track);
+    if (seen.has(key)) continue;
+    seen.add(key);
     result.push(track);
   }
   return result;

@@ -50,7 +50,10 @@ export function SharedCollectionPage() {
     [collection, features]
   );
 
-  // Never used: a shared collection is always shown in Manage mode
+  // Never used to list: a shared collection is always shown in Manage mode.
+  // Its cue sheets still play as albums (from the collection's own URLs)
+  const channelId = collection?.channelId ? String(collection.channelId) : null;
+  const collectionId = collection?.collectionId ?? undefined;
   const source = useMemo<FileSource>(() => ({
     key: `share:${id}`,
     location: currentFolderId,
@@ -59,8 +62,12 @@ export function SharedCollectionPage() {
       throw new Error('Shared collections do not play into the queue');
     },
     collectFolder: async () => [],
-    folderDragItem: (file) => ({ kind: 'local-folder', path: file.path, name: file.name })
-  }), [id, currentFolderId]);
+    folderDragItem: (file) => ({ kind: 'local-folder', path: file.path, name: file.name }),
+    cue: channelId && collectionId && features.has('files.cue')
+      ? { kind: 'channel', channelId, channelName: collection?.name ?? '', collectionId }
+      : null,
+    audioInfo: channelId && collectionId && features.has('files.audioInfo') ? { channelId, collectionId } : null
+  }), [id, currentFolderId, channelId, collectionId, collection?.name, features]);
 
   const openFolder = (folder: FolderBreadcrumb) => {
     const params = new URLSearchParams(searchParams);

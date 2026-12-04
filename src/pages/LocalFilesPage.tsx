@@ -38,8 +38,9 @@ export function LocalFilesPage() {
     fetchPage: (page, params) => localFilesApi.getFiles(pathParam, { page, ...params }),
     toTrack: localFileToTrack,
     collectFolder: (file, onProgress) => collectLocalFolderTracks(file.path, onProgress),
-    folderDragItem: (file) => ({ kind: 'local-folder', path: file.path, name: file.name })
-  }), [pathParam]);
+    folderDragItem: (file) => ({ kind: 'local-folder', path: file.path, name: file.name }),
+    cue: features.has('files.cue') ? { kind: 'local' } : null
+  }), [pathParam, features]);
 
   const openFolder = (folder: FolderBreadcrumb) => {
     const params = new URLSearchParams(searchParams);

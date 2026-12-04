@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   Music, Folder, Play, Plus, ChevronRight, Download, Search, SlidersHorizontal, X,
   Loader2, Check, CheckCircle2, Circle, ListPlus, ListChecks, FolderCog, FolderPlus, Upload,
   LayoutGrid, List as ListIcon, MoreVertical, Eye, ServerCog, Zap, Share2, Pencil, Scissors,
-  Copy, Trash2, FileJson, RefreshCw
+  Copy, Trash2, FileJson, RefreshCw, Disc3
 } from 'lucide-react';
 import { Header } from '@/components/layout/Header';
 import { LoadingScreen } from '@/components/common/Spinner';
@@ -20,6 +20,7 @@ import { MediaViewer } from '@/components/files/manage/MediaViewer';
 import { NameDialog } from '@/components/files/manage/NameDialog';
 import { ManageSelectionBar, PasteBar } from '@/components/files/manage/ManageBars';
 import { UploadPanel } from '@/components/files/manage/UploadPanel';
+import { CueSheetDialog } from '@/components/files/CueSheetDialog';
 import { FILTER_OPTIONS, useFileFilters, type FileFilters } from '@/hooks/useFileFilters';
 import { useManageMode } from '@/hooks/useManageMode';
 import { useFileOperations } from '@/hooks/useFileOperations';
@@ -38,7 +39,9 @@ import {
 import { filterFilesByExtension, getApiFilter } from '@/utils/channelTracks';
 import { dedupeTracks, MAX_SELECTION_TRACKS } from '@/utils/collectTracks';
 import { setDragPayload, type DragItem } from '@/utils/dragTracks';
-import { formatDate, formatFileSize } from '@/utils/format';
+import { formatDate, formatDuration, formatFileSize } from '@/utils/format';
+import { isCueFile, listCueFiles, playableCueTracks, loadCueSheet, type CueSource } from '@/services/cue/cueSheets';
+import { audioDetailsLabel, loadAudioInfo, useAudioDetails } from '@/services/audio/audioInfo';
 import type { ChannelFile, Track } from '@/types/models';
 import { t } from '@/i18n';
 
@@ -68,6 +71,10 @@ export interface FileSource {
   toTrack: (file: ChannelFile) => Track;
   collectFolder: (file: ChannelFile, onProgress: (found: number) => void) => Promise<Track[]>;
   folderDragItem: (file: ChannelFile) => DragItem;
+  /** Cue sheets of this listing are albums (servers with `files.cue`). */
+  cue?: CueSource | null;
+  /** Rows and queued tracks use Telegram's audio details (`files.audioInfo`). */
+  audioInfo?: { channelId: string; collectionId?: string } | null;
 }
 
 export interface QueueStartContext {
@@ -126,6 +133,28 @@ function fileExtension(file: ChannelFile): string {
 type NameDialogState = { mode: 'create' } | { mode: 'rename'; file: ChannelFile } | null;
 
 /**
+ * Name and second line of a list row. Audio with Telegram details shows
+ * "Performer – Title" and its duration, the file name moving to the second
+ * line on desktop.
+ */
+function RowText({ file, channelId, secondary }: { file: ChannelFile; channelId?: string; secondary: ReactNode }) {
+  const details = useAudioDetails(file.category === 'Audio' ? channelId : undefined, file.id);
+  const label = audioDetailsLabel(details);
+  const duration = details?.duration ? formatDuration(details.duration) : null;
+  const desktopLine = [label ? file.name : null, duration].filter(Boolean).join(' · ');
+  return (
+    <div className="flex-1 min-w-0">
+      <p className="text-sm text-white truncate" title={file.name}>{label ?? file.name}</p>
+      <p className="text-xs text-slate-400 lg:hidden truncate">
+        {secondary}
+        {duration ? ` · ${duration}` : ''}
+      </p>
+      {desktopLine && <p className="hidden lg:block text-xs text-slate-500 truncate">{desktopLine}</p>}
+    </div>
+  );
+}
+
+/**
  * Paged, virtualized file list with search, filters, multi-selection, bulk
  * actions and desktop drag and drop. Used by the channel, local and shared
  * collection pages. With a `manager` it also has a Manage mode: every file
@@ -168,6 +197,7 @@ export function FileBrowser({
   const [nameDialog, setNameDialog] = useState<NameDialogState>(null);
   const [folderPicker, setFolderPicker] = useState(false);
   const [dropActive, setDropActive] = useState(false);
+  const [cueFile, setCueFile] = useState<ChannelFile | null>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const selection = useMultiSelect<ChannelFile>(fileKey);
   const clip = useFileClipboard((s) => s.clip);
@@ -199,6 +229,19 @@ export function FileBrowser({
       last.hasMore && last.files.length > 0 ? (lastParam as number) + 1 : undefined
   });
 
+  // The music view lists audio and folders only: the cue sheets of the
+  // folder come from their own request and are shown first, as albums
+  const cueSource = source.cue ?? null;
+  const showCueRows = !!cueSource && !manageActive && !debouncedSearch;
+  const cueQuery = useQuery({
+    queryKey: ['cue-files', source.key, source.location],
+    queryFn: ({ signal }) => listCueFiles(cueSource!, source.location, signal),
+    enabled: showCueRows,
+    staleTime: 5 * 60_000,
+    retry: false
+  });
+  const cueRows = showCueRows ? cueQuery.data : undefined;
+
   const files = useMemo(() => {
     const seen = new Set<string>();
     const merged: ChannelFile[] = [];
@@ -210,8 +253,10 @@ export function FileBrowser({
         merged.push(file);
       }
     }
-    return manageActive ? merged : filterFilesByExtension(merged, filterMode);
-  }, [query.data, filterMode, manageActive]);
+    if (manageActive) return merged;
+    const music = filterFilesByExtension(merged, filterMode);
+    return cueRows?.length ? [...cueRows, ...music] : music;
+  }, [query.data, filterMode, manageActive, cueRows]);
 
   const totalCount = query.data?.pages[0]?.totalCount ?? 0;
   const loadedPages = query.data?.pages.length ?? 0;
@@ -228,6 +273,12 @@ export function FileBrowser({
   const audioFiles = useMemo(() => files.filter((f) => f.category === 'Audio'), [files]);
   const audioIds = useMemo(() => audioFiles.map((f) => f.id), [audioFiles]);
   const cachedTrackIds = useCachedTrackIds(audioIds);
+  // Telegram's title/performer/duration of the audio rows, in the background
+  const audioInfoChannel = source.audioInfo?.channelId;
+  const audioInfoCollection = source.audioInfo?.collectionId;
+  useEffect(() => {
+    if (audioInfoChannel && audioIds.length > 0) void loadAudioInfo(audioInfoChannel, audioIds, audioInfoCollection);
+  }, [audioInfoChannel, audioInfoCollection, audioIds]);
   // Gallery of the viewer: what can be shown in the app, in list order (audio
   // plays in the player instead, except in read-only collections)
   const viewables = useMemo(
@@ -317,6 +368,10 @@ export function FileBrowser({
     }
     if (file.category === 'Folder') {
       onOpenFolder(file);
+      return;
+    }
+    if (cueSource && isCueFile(file)) {
+      setCueFile(file);
       return;
     }
     if (file.category === 'Audio' && !manageOnly) {
@@ -416,6 +471,9 @@ export function FileBrowser({
     for (const file of selected) {
       if (file.category === 'Audio') {
         collected.push(source.toTrack(file));
+      } else if (cueSource && isCueFile(file)) {
+        setBulkLabel(t('Reading "{name}"...', { name: file.name }));
+        collected.push(...playableCueTracks(await loadCueSheet(cueSource, file), cueSource));
       } else if (file.category === 'Folder') {
         setBulkLabel(t('Scanning "{name}"...', { name: file.name }));
         collected.push(...await source.collectFolder(file, (found) =>
@@ -486,6 +544,11 @@ export function FileBrowser({
     const actions: EntryAction[] = [];
     if (isFolder) {
       actions.push({ id: 'open', label: t('Open'), icon: <Folder className="w-4 h-4" aria-hidden />, onClick: close(() => onOpenFolder(file)) });
+    } else if (cueSource && isCueFile(file)) {
+      actions.push({ id: 'album', label: t('Open as album'), icon: <Disc3 className="w-4 h-4" aria-hidden />, onClick: close(() => setCueFile(file)) });
+      if (viewerKind(file)) {
+        actions.push({ id: 'view', label: t('Open'), icon: <Eye className="w-4 h-4" aria-hidden />, onClick: close(() => openViewer(file)) });
+      }
     } else if (file.category === 'Audio' && !manageOnly) {
       actions.push({ id: 'play', label: t('Play'), icon: <Play className="w-4 h-4" aria-hidden />, onClick: close(() => startQueue(file)) });
       actions.push({ id: 'playlist', label: t('Add to playlist'), icon: <Plus className="w-4 h-4" aria-hidden />, onClick: close(() => setPickerTracks([source.toTrack(file)])) });
@@ -929,6 +992,7 @@ export function FileBrowser({
                       const isAudio = file.category === 'Audio';
                       const isFolder = file.category === 'Folder';
                       const cached = isAudio && cachedTrackIds.has(file.id);
+                      const isCue = !!cueSource && isCueFile(file);
                       const fileDate = file.dateModified || file.dateCreated;
                       return (
                         <div
@@ -959,17 +1023,20 @@ export function FileBrowser({
                                 isFolder ? 'bg-yellow-500/20 text-yellow-400' : 'bg-emerald-500/20 text-emerald-400'
                               }`}
                             >
-                              {categoryIcons[file.category] || <Music className="w-5 h-5" aria-hidden />}
+                              {isCue ? <Disc3 className="w-5 h-5" aria-hidden /> : categoryIcons[file.category] || <Music className="w-5 h-5" aria-hidden />}
                               {cached && <CachedBadge />}
                             </div>
                           )}
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm text-white truncate" title={file.name}>{file.name}</p>
-                            <p className="text-xs text-slate-400 lg:hidden truncate">
-                              {!isFolder && (file.sizeText ?? formatFileSize(file.size))}
-                              {manageActive && !isFolder && fileDate ? ` · ${formatDate(fileDate)}` : ''}
-                            </p>
-                          </div>
+                          <RowText
+                            file={file}
+                            channelId={audioInfoChannel}
+                            secondary={
+                              <>
+                                {isCue && !manageActive ? t('Album (cue sheet)') : !isFolder && (file.sizeText ?? formatFileSize(file.size))}
+                                {manageActive && !isFolder && fileDate ? ` · ${formatDate(fileDate)}` : ''}
+                              </>
+                            }
+                          />
 
                           <span className="hidden lg:block w-16 shrink-0 text-xs text-slate-400 truncate">{fileExtension(file)}</span>
                           <span className="hidden lg:block w-20 shrink-0 text-xs text-slate-400 text-right tabular-nums">
@@ -1034,7 +1101,7 @@ export function FileBrowser({
                               </>
                             )}
                             {manageActive && !selection.selectionMode && moreButton(file)}
-                            {isFolder && !selection.selectionMode && !manageActive && (
+                            {(isFolder || isCue) && !selection.selectionMode && !manageActive && (
                               <ChevronRight className="w-5 h-5 text-slate-500" aria-hidden />
                             )}
                           </div>
@@ -1063,6 +1130,10 @@ export function FileBrowser({
           {manageActive && <UploadPanel />}
         </div>
       </div>
+
+      {cueFile && cueSource && (
+        <CueSheetDialog file={cueFile} source={cueSource} onClose={() => setCueFile(null)} />
+      )}
 
       {pickerTracks && (
         <PlaylistPicker

@@ -21,6 +21,13 @@ desde el navegador).
   servidor, compartir enlace y exportar carpetas como compartido.
 - **Visor** de imágenes (galería con zoom, pellizco y deslizar), vídeo, PDF y texto.
 - **Colecciones compartidas** importadas en el servidor (solo lectura).
+- **Hojas CUE**: un álbum guardado como un único FLAC/MP3 con su `.cue` aparece como álbum;
+  cada pista se reproduce, se pone en cola, se marca como favorita o se reanuda por separado
+  (el fichero se descarga y cachea una sola vez para todas). Sus favoritos, historial y puntos
+  de reanudación se quedan en el dispositivo y no se pueden añadir a playlists: el servidor
+  guarda ficheros enteros, no fragmentos.
+- **Datos de audio de Telegram**: título, intérprete, duración y carátula de los audios del
+  canal sin descargar el fichero, en las listas y en el reproductor.
 - **Transferencias del servidor**: descargas, subidas y tareas en curso, con pausar,
   reanudar, cancelar, reintentar y quitar de la lista.
 - **Refrescar un canal** desde la app: el servidor indexa los ficheros nuevos de
@@ -75,6 +82,8 @@ Algunas funciones dependen de la versión del servidor; la app pregunta qué sop
 | Copiar/mover en ficheros locales (`local.copyMove`) | No se ofrece (en canales sí) |
 | Colecciones compartidas, exportar compartido (`shares.browse`) | La sección no aparece |
 | Quitar transferencias de la lista (`transfers.remove`) | Solo "quitar las terminadas" |
+| Hojas CUE como álbumes (`files.cue`) | El `.cue` es un fichero más |
+| Título, intérprete, duración y carátula de Telegram (`files.audioInfo`) | Nombre del fichero hasta leer las etiquetas |
 
 ## Desarrollo
 

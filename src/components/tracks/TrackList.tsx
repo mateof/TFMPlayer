@@ -8,6 +8,7 @@ import { useMediaQuery, DESKTOP_QUERY } from '@/hooks/useMediaQuery';
 import { downloadManager, useDownloadStore } from '@/services/download/DownloadManager';
 import { useUiStore } from '@/stores/uiStore';
 import { setDragPayload } from '@/utils/dragTracks';
+import { trackUid } from '@/services/player/playerTrack';
 import { t } from '@/i18n';
 import type { Track } from '@/types/models';
 
@@ -65,7 +66,7 @@ export function TrackList({ tracks, onPlay, renderMeta, emptyText, label }: Trac
       <div role="list" aria-label={label} className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
         {virtualizer.getVirtualItems().map((row) => {
           const track = tracks[row.index];
-          const isCurrent = currentTrack?.fileId === track.fileId;
+          const isCurrent = !!currentTrack && trackUid(currentTrack) === trackUid(track);
           const isCached = cached.has(track.fileId);
           const action = (labelText: string, icon: ReactNode, onClick: () => void) => (
             <button

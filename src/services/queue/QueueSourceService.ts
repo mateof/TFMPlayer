@@ -1,6 +1,7 @@
 import { usePlayerStore } from '@/stores/playerStore';
 import { channelsApi } from '@/services/api/channels.api';
 import { fileToTrack, filterFilesByExtension, getApiFilter } from '@/utils/channelTracks';
+import { withAudioDetails } from '@/services/audio/audioInfo';
 
 let loading = false;
 
@@ -40,7 +41,7 @@ export async function loadNextQueuePage(): Promise<number> {
 
     const existingIds = new Set(state.queue.map(t => t.fileId));
     const newTracks = audioFiles
-      .map(f => fileToTrack(f, source.channelId, source.channelName))
+      .map(f => withAudioDetails(fileToTrack(f, source.channelId, source.channelName)))
       .filter(t => !existingIds.has(t.fileId));
 
     if (newTracks.length > 0) {

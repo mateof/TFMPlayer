@@ -3,7 +3,7 @@ import { getV1Api } from '@/services/api/v1';
 import { useSettingsStore } from '@/stores/settingsStore';
 import type { Track } from '@/types/models';
 import { log } from '@/utils/logger';
-import { playerSyncEnabled, toApiTrack, trackKey } from './playerTrack';
+import { canSyncTrack, isCueKey, playerSyncEnabled, toApiTrack, trackKey } from './playerTrack';
 
 /** Audio this long (podcasts, audiobooks, mixes) starts where it was left. */
 export const LONG_TRACK_SECONDS = 20 * 60;
@@ -26,7 +26,10 @@ export function isFinished(position: number, duration: number): boolean {
 /**
  * "Continue where I left off" for long audio. Points live on the device and,
  * with `player.sync`, on the server too, so another device (or the web app)
- * picks up at the same second. The newest point wins.
+ * picks up at the same second. The newest point wins. Cue sheet tracks keep
+ * their points on the device only (the server has no slices of files);
+ * their positions are relative to the track, like everything the player
+ * reports.
  */
 class ResumeService {
   private points = new Map<string, ResumePoint>();
@@ -118,7 +121,7 @@ class ResumeService {
 
   private async saveOnServer(track: Track, position: number, duration: number): Promise<void> {
     try {
-      if (!(await playerSyncEnabled())) return;
+      if (!canSyncTrack(track) || !(await playerSyncEnabled())) return;
       await (await getV1Api()).player.saveResume({ track: toApiTrack(track), positionSeconds: position, durationSeconds: duration });
     } catch (error) {
       log.warn('Could not save the resume point on the server:', error);
@@ -127,7 +130,7 @@ class ResumeService {
 
   private async removeOnServer(key: string): Promise<void> {
     try {
-      if (!(await playerSyncEnabled())) return;
+      if (isCueKey(key) || !(await playerSyncEnabled())) return;
       await (await getV1Api()).player.removeResume(key);
     } catch {
       // the server drops finished points by itself too

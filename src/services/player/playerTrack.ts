@@ -5,14 +5,44 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import type { Track } from '@/types/models';
 import { messageContentUrl, parseMessageTrackId } from '@/utils/messageTracks';
 
-/** Same key the server computes: `channel:{channelId}:{fileId}` or `local:{path}`. */
-export function trackKey(track: Pick<Track, 'isLocalFile' | 'filePath' | 'channelId' | 'fileId'>): string {
+// The server normalises local paths: forward slashes, no leading slash
+const normalizeLocalPath = (path: string) => path.replace(/\\/g, '/').trim().replace(/^\/+/, '');
+
+/**
+ * Same key the server computes: `channel:{channelId}:{fileId}` or `local:{path}`.
+ * Cue sheet tracks share their file with the other tracks of the sheet, so
+ * they get a key of their own: `cue:{channelId}:{cueId}:{number}` (the
+ * channel is `local` for local files). The server never computes those.
+ */
+export function trackKey(track: Pick<Track, 'isLocalFile' | 'filePath' | 'channelId' | 'fileId' | 'clip'>): string {
+  if (track.clip) {
+    const channel = track.isLocalFile ? 'local' : String(track.channelId).trim();
+    const cue = track.isLocalFile ? normalizeLocalPath(track.clip.cueId) : String(track.clip.cueId).trim();
+    return `cue:${channel}:${cue}:${track.clip.number}`;
+  }
   if (track.isLocalFile) {
-    // The server normalises local paths: forward slashes, no leading slash
-    const path = (track.filePath ?? '').replace(/\\/g, '/').trim().replace(/^\/+/, '');
-    return `local:${path}`;
+    return `local:${normalizeLocalPath(track.filePath ?? '')}`;
   }
   return `channel:${String(track.channelId).trim()}:${String(track.fileId).trim()}`;
+}
+
+/**
+ * Identity of a queue entry: the file id, or the cue key for a cue sheet
+ * track (several tracks of one sheet share the file id). Use it wherever
+ * "is this the same track" matters; use `fileId` for the file (cache,
+ * downloads, covers, tags).
+ */
+export function trackUid(track: Pick<Track, 'isLocalFile' | 'filePath' | 'channelId' | 'fileId' | 'clip'>): string {
+  return track.clip ? trackKey(track) : track.fileId;
+}
+
+/**
+ * The server's shared player data (favourites, history, resume) stores a file
+ * per track, without the slice a cue sheet track plays: those tracks stay on
+ * this device.
+ */
+export function canSyncTrack(track: Pick<Track, 'clip'>): boolean {
+  return !track.clip;
 }
 
 export function toApiTrack(track: Track): ApiPlayerTrackDto {
@@ -63,6 +93,11 @@ export function fromApiTrack(dto: ApiPlayerTrackDto): Track {
     artist: dto.artist ?? undefined,
     album: dto.album ?? undefined
   };
+}
+
+/** Keys of cue sheet tracks (see trackKey), which only live on the device. */
+export function isCueKey(key: string): boolean {
+  return key.startsWith('cue:');
 }
 
 /** Favourites, history and resume points go to the server (feature + setting). */

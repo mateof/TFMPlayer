@@ -17,6 +17,7 @@ import { createTransfersApi } from './modules/transfers';
 import { createSearchApi } from './modules/search';
 import { createPlayerApi } from './modules/player';
 import { createMessagesApi } from './modules/messages';
+import { createAudioApi } from './modules/audio';
 
 export * from './http';
 export type * from './types/files';
@@ -27,6 +28,8 @@ export type * from './types/channels';
 export type * from './modules/search';
 export type * from './modules/player';
 export type * from './modules/messages';
+export type * from './modules/audio';
+export { AUDIO_INFO_MAX_IDS } from './modules/audio';
 
 /** The v1 modules this app uses, on one HTTP client. */
 export function createApiClient(options: HttpClientOptions = {}) {
@@ -39,7 +42,8 @@ export function createApiClient(options: HttpClientOptions = {}) {
     shares: createSharesApi(http),
     search: createSearchApi(http),
     player: createPlayerApi(http),
-    messages: createMessagesApi(http)
+    messages: createMessagesApi(http),
+    audio: createAudioApi(http)
   };
 }
 

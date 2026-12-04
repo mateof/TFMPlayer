@@ -24,6 +24,14 @@ export async function addTracksToPlaylist(
   tracks: Track[],
   onProgress?: (done: number, total: number) => void
 ): Promise<AddToPlaylistResult> {
+  // Playlists on the server hold whole files: a cue sheet track would come
+  // back as the full album file, so those are left out
+  const cueTracks = tracks.filter((tr) => tr.clip).length;
+  if (cueTracks > 0) {
+    tracks = tracks.filter((tr) => !tr.clip);
+    useUiStore.getState().addToast(t('Cue sheet tracks cannot be added to playlists'), 'warning');
+    if (tracks.length === 0) return { added: 0, duplicates: 0, failed: 0 };
+  }
   const result = await playlistsApi.addTracks(playlistId, tracks, onProgress);
 
   const parts: string[] = [];

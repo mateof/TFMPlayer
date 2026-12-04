@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Search, X, Music, Play, Plus, ListPlus, Download, HardDrive, Loader2, Info, Check } from 'lucide-react';
@@ -16,7 +16,8 @@ import { useUiStore } from '@/stores/uiStore';
 import { fileToTrack } from '@/utils/channelTracks';
 import { localFileToTrack } from '@/utils/collectTracks';
 import { setDragPayload } from '@/utils/dragTracks';
-import { formatFileSize } from '@/utils/format';
+import { formatDuration, formatFileSize } from '@/utils/format';
+import { audioDetailsLabel, loadAudioInfo, useAudioDetails, withAudioDetails } from '@/services/audio/audioInfo';
 import type { Track } from '@/types/models';
 import { t } from '@/i18n';
 
@@ -28,6 +29,21 @@ const scopes: { key: SearchScope; label: string }[] = [
   { key: 'channels', label: 'Channels' },
   { key: 'local', label: 'Local files' }
 ];
+
+/** Title and second line of a result, with Telegram's details when known. */
+function ResultText({ track }: { track: Track }) {
+  const details = useAudioDetails(track.isLocalFile ? undefined : track.channelId, track.fileId);
+  const label = audioDetailsLabel(details);
+  const duration = details?.duration ? ` · ${formatDuration(details.duration)}` : '';
+  return (
+    <div className="flex-1 min-w-0">
+      <p className="text-sm text-white truncate" title={track.fileName}>{label ?? (track.title || track.fileName)}</p>
+      <p className="text-xs text-slate-500 truncate">
+        {track.filePath || track.fileName} · {formatFileSize(track.fileSize)}{duration}
+      </p>
+    </div>
+  );
+}
 
 interface ResultGroup {
   key: string;
@@ -82,9 +98,18 @@ export function SearchPage() {
   }, [query.data]);
 
   const allTracks = useMemo(() => groups.flatMap((g) => g.tracks), [groups]);
+  // Telegram's audio details of the channel results, in the background
+  useEffect(() => {
+    for (const group of groups) {
+      if (group.channelId) void loadAudioInfo(group.channelId, group.tracks.map((tr) => tr.fileId));
+    }
+  }, [groups]);
   const cached = useCachedTrackIds(useMemo(() => allTracks.map((track) => track.fileId), [allTracks]));
 
-  const playFrom = (tracks: Track[], index: number) => play(tracks[index], tracks, index);
+  const playFrom = (tracks: Track[], index: number) => {
+    const queue = tracks.map(withAudioDetails);
+    return play(queue[index], queue, index);
+  };
 
   const rowAction = (label: string, icon: React.ReactNode, onClick: () => void) => (
     <button
@@ -235,14 +260,9 @@ export function SearchPage() {
                             </div>
                           )}
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm text-white truncate" title={track.fileName}>{track.title || track.fileName}</p>
-                          <p className="text-xs text-slate-500 truncate">
-                            {track.filePath || track.fileName} · {formatFileSize(track.fileSize)}
-                          </p>
-                        </div>
+                        <ResultText track={track} />
                         {rowAction(t('Play next'), <ListPlus className="w-5 h-5" aria-hidden />, () => {
-                          playNext(track);
+                          playNext(withAudioDetails(track));
                           addToast(t('Will play next'), 'success');
                         })}
                         {!cached.has(track.fileId) && rowAction(t('Download'), <Download className="w-5 h-5" aria-hidden />, async () => {
