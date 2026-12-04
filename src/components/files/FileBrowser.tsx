@@ -41,7 +41,7 @@ import { dedupeTracks, MAX_SELECTION_TRACKS } from '@/utils/collectTracks';
 import { setDragPayload, type DragItem } from '@/utils/dragTracks';
 import { formatDate, formatDuration, formatFileSize } from '@/utils/format';
 import { isCueFile, listCueFiles, playableCueTracks, loadCueSheet, type CueSource } from '@/services/cue/cueSheets';
-import { audioDetailsLabel, loadAudioInfo, useAudioDetails } from '@/services/audio/audioInfo';
+import { audioCoverSrc, audioDetailsLabel, loadAudioInfo, useAudioDetails } from '@/services/audio/audioInfo';
 import type { ChannelFile, Track } from '@/types/models';
 import { t } from '@/i18n';
 
@@ -150,6 +150,36 @@ function RowText({ file, channelId, secondary }: { file: ChannelFile; channelId?
         {duration ? ` · ${duration}` : ''}
       </p>
       {desktopLine && <p className="hidden lg:block text-xs text-slate-500 truncate">{desktopLine}</p>}
+    </div>
+  );
+}
+
+/** Type icon of a row, or the cover Telegram keeps for an audio file when known. */
+function RowIcon({ file, channelId, isCue, cached }: { file: ChannelFile; channelId?: string; isCue: boolean; cached: boolean }) {
+  const cover = audioCoverSrc(useAudioDetails(channelId, file.id));
+  const [failed, setFailed] = useState(false);
+  const isFolder = file.category === 'Folder';
+  return (
+    <div
+      className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 relative ${
+        isFolder ? 'bg-yellow-500/20 text-yellow-400' : 'bg-emerald-500/20 text-emerald-400'
+      }`}
+    >
+      {cover && !failed ? (
+        <img
+          src={cover}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+          className="w-10 h-10 rounded-lg object-cover bg-slate-800"
+        />
+      ) : isCue ? (
+        <Disc3 className="w-5 h-5" aria-hidden />
+      ) : (
+        categoryIcons[file.category] || <Music className="w-5 h-5" aria-hidden />
+      )}
+      {cached && <CachedBadge />}
     </div>
   );
 }
@@ -1018,14 +1048,7 @@ export function FileBrowser({
                               {cached && <CachedBadge />}
                             </div>
                           ) : (
-                            <div
-                              className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 relative ${
-                                isFolder ? 'bg-yellow-500/20 text-yellow-400' : 'bg-emerald-500/20 text-emerald-400'
-                              }`}
-                            >
-                              {isCue ? <Disc3 className="w-5 h-5" aria-hidden /> : categoryIcons[file.category] || <Music className="w-5 h-5" aria-hidden />}
-                              {cached && <CachedBadge />}
-                            </div>
+                            <RowIcon file={file} channelId={isAudio ? audioInfoChannel : undefined} isCue={isCue} cached={cached} />
                           )}
                           <RowText
                             file={file}
