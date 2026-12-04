@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { AUDIO_INFO_MAX_IDS, getV1Api, type ApiAudioInfoDto } from '@/services/api/v1';
+import { AUDIO_INFO_MAX_IDS, getV1Api, peekV1Api, type ApiAudioInfoDto } from '@/services/api/v1';
 import { apiClient } from '@/services/api/client';
 import { toPathAndQuery } from '@/services/api/v1/http';
 import { serverCapabilities } from '@/services/server/capabilities';
@@ -99,6 +99,15 @@ export async function loadAudioInfo(channelId: string, fileIds: string[], collec
   } catch (error) {
     log.debug('Audio details unavailable:', error);
   }
+}
+
+/**
+ * The cover of these details as an `<img>` source (the API key goes in the
+ * query, since images cannot send headers); undefined without a cover.
+ */
+export function audioCoverSrc(details: AudioDetails | null | undefined): string | undefined {
+  const client = peekV1Api();
+  return details?.coverUrl && client ? client.http.authUrl(details.coverUrl) : undefined;
 }
 
 /** "Performer – Title", or the title alone; undefined without a title. */
