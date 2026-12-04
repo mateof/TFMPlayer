@@ -90,6 +90,29 @@ export interface Track {
   title?: string;
   artist?: string;
   album?: string;
+  /**
+   * Cover served by the server without reading the file (the Telegram
+   * thumbnail of the audio message, from `files.audioInfo`). Needs the API key.
+   */
+  coverUrl?: string;
+  /**
+   * Cue sheet track: only this slice of the file is the track. The file
+   * fields (fileId, streamUrl, size...) still describe the whole file, so the
+   * cache and downloads are shared by every track of it.
+   */
+  clip?: TrackClip;
+}
+
+/** A slice of an audio file described by a cue sheet. */
+export interface TrackClip {
+  /** Seconds into the file where the track starts. */
+  start: number;
+  /** Seconds where it ends; null plays to the end of the file. */
+  end: number | null;
+  /** Id of the cue sheet (entry id, or local path). */
+  cueId: string;
+  /** Track number in the sheet. */
+  number: number;
 }
 
 // Playlist models

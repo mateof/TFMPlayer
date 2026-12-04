@@ -1,7 +1,7 @@
 import { db, type PlayHistoryEntity } from '@/db/database';
 import type { Track } from '@/types/models';
 import { getV1Api } from '@/services/api/v1';
-import { fromApiTrack, playerSyncEnabled, toApiTrack, trackKey } from '@/services/player/playerTrack';
+import { canSyncTrack, fromApiTrack, playerSyncEnabled, toApiTrack, trackKey, trackUid } from '@/services/player/playerTrack';
 import { log } from '@/utils/logger';
 
 // A play counts once the track has sounded this long, or half of it if shorter
@@ -19,6 +19,8 @@ export interface HistoryItem {
  * `player.sync`, on the server too, so the web app and every device share it.
  * The player reports progress; one entry is written per play that lasted long
  * enough. Lists come from the server when it has them, else from the device.
+ * Cue sheet tracks are only recorded on the device (the server stores whole
+ * files) and are merged into the server lists.
  */
 class PlayHistoryService {
   private current: { track: Track; listened: number; lastPos: number; recorded: boolean } | null = null;
@@ -31,7 +33,7 @@ class PlayHistoryService {
   /** Called on every timeupdate of the playing track. */
   tick(track: Track | null, position: number, duration: number, playing: boolean): void {
     const cur = this.current;
-    if (!cur || !track || cur.track.fileId !== track.fileId || cur.recorded) return;
+    if (!cur || !track || trackUid(cur.track) !== trackUid(track) || cur.recorded) return;
     if (playing && cur.lastPos >= 0) {
       const delta = position - cur.lastPos;
       // Ignore seeks and loop wraps: only small forward steps are listening
@@ -50,7 +52,8 @@ class PlayHistoryService {
 
   private async record(track: Track): Promise<void> {
     await db.playHistory.add({
-      trackId: track.fileId,
+      // Grouping id: one per cue sheet track, not per file
+      trackId: trackUid(track),
       channelId: track.channelId,
       fileName: track.fileName,
       playedAt: new Date(),
@@ -76,7 +79,7 @@ class PlayHistoryService {
 
   private async recordOnServer(track: Track): Promise<void> {
     try {
-      if (!(await playerSyncEnabled())) return;
+      if (!canSyncTrack(track) || !(await playerSyncEnabled())) return;
       await (await getV1Api()).player.addHistory({ track: toApiTrack(track), playedAt: new Date().toISOString() });
     } catch (error) {
       log.warn('Could not save the play on the server:', error);
@@ -87,7 +90,10 @@ class PlayHistoryService {
   async recent(limit = 100): Promise<HistoryItem[]> {
     if (await playerSyncEnabled()) {
       try {
-        return await this.serverRecent(limit);
+        const server = await this.serverRecent(limit);
+        const cue = (await this.localRecent(HISTORY_MAX_ENTRIES)).filter((i) => !canSyncTrack(i.track));
+        if (cue.length === 0) return server;
+        return [...server, ...cue].sort((a, b) => +b.playedAt - +a.playedAt).slice(0, limit);
       } catch (error) {
         log.warn('Server history unavailable, showing this device:', error);
       }
@@ -126,11 +132,20 @@ class PlayHistoryService {
     if (await playerSyncEnabled()) {
       try {
         const top = await (await getV1Api()).player.topTracks({ limit: Math.min(limit, 500), days });
-        return (top ?? []).map((item) => ({ track: fromApiTrack(item.track), playedAt: new Date(item.lastPlayedAt), plays: item.playCount }));
+        const server = (top ?? []).map((item) => ({ track: fromApiTrack(item.track), playedAt: new Date(item.lastPlayedAt), plays: item.playCount }));
+        const cue = (await this.localMostPlayed(days, HISTORY_MAX_ENTRIES)).filter((i) => !canSyncTrack(i.track));
+        if (cue.length === 0) return server;
+        return [...server, ...cue]
+          .sort((a, b) => b.plays - a.plays || +b.playedAt - +a.playedAt)
+          .slice(0, limit);
       } catch (error) {
         log.warn('Server history unavailable, showing this device:', error);
       }
     }
+    return this.localMostPlayed(days, limit);
+  }
+
+  private async localMostPlayed(days: number, limit: number): Promise<HistoryItem[]> {
     const since = new Date(Date.now() - days * 86_400_000);
     const counts = new Map<string, { entry: PlayHistoryEntity; plays: number }>();
     await db.playHistory.where('playedAt').above(since).each((entry) => {

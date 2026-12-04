@@ -14,6 +14,7 @@ import { createChannelTarget } from '@/services/files/fileManager';
 import { usePlayerStore } from '@/stores/playerStore';
 import { queryKeys } from '@/services/query/queryClient';
 import { fileToTrack } from '@/utils/channelTracks';
+import { withAudioDetails } from '@/services/audio/audioInfo';
 import { collectChannelFolderTracks } from '@/utils/collectTracks';
 import { t } from '@/i18n';
 
@@ -78,7 +79,9 @@ export function ChannelDetailPage() {
     location: currentFolderId,
     fetchPage: (page, params) =>
       channelsApi.getFiles(parseInt(id!), currentFolderId || undefined, { page, ...params }),
-    toTrack: (file) => fileToTrack(file, id!, channelName),
+    // Telegram's audio details (when already fetched for the rows) are the
+    // starting title/artist/duration/cover of the queued track
+    toTrack: (file) => withAudioDetails(fileToTrack(file, id!, channelName)),
     collectFolder: (file, onProgress) => collectChannelFolderTracks(id!, channelName, file.id, onProgress),
     folderDragItem: (file) => ({
       kind: 'channel-folder',
@@ -86,8 +89,10 @@ export function ChannelDetailPage() {
       channelName,
       folderId: file.id,
       name: file.name
-    })
-  }), [id, currentFolderId, channelName]);
+    }),
+    cue: features.has('files.cue') ? { kind: 'channel', channelId: id!, channelName } : null,
+    audioInfo: features.has('files.audioInfo') ? { channelId: id! } : null
+  }), [id, currentFolderId, channelName, features]);
 
   const openFolder = (folder: FolderBreadcrumb) => {
     const params = new URLSearchParams(searchParams);

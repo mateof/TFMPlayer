@@ -394,6 +394,8 @@ export function PlayerOverlay() {
 
   if (isDesktop) {
     const cover = metadata?.coverArt ?? storedCover;
+    // The tags describe the whole file: a cue sheet track keeps the sheet's names
+    const tags = currentTrack.clip ? null : metadata;
     const techChips = [
       metadata?.format?.toUpperCase(),
       metadata?.bitrate ? `${metadata.bitrate} kbps` : null,
@@ -462,10 +464,10 @@ export function PlayerOverlay() {
 
             <div className="w-full max-w-2xl text-center">
               <h1 className="text-3xl 2xl:text-4xl font-bold tracking-tight truncate" title={currentTrack.fileName}>
-                {metadata?.title || currentTrack.title || currentTrack.fileName}
+                {tags?.title || currentTrack.title || currentTrack.fileName}
               </h1>
               <p className="mt-2 text-lg text-slate-300 truncate">
-                {[metadata?.artist || currentTrack.artist, metadata?.album || currentTrack.album].filter(Boolean).join(' · ') || t('Unknown artist')}
+                {[tags?.artist || currentTrack.artist, tags?.album || currentTrack.album].filter(Boolean).join(' · ') || t('Unknown artist')}
               </p>
               {techChips.length > 0 && (
                 <div className="mt-3 flex flex-wrap justify-center gap-2">

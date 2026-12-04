@@ -3,7 +3,7 @@ import { getApiCache, setApiCache } from '@/db/database';
 import { getV1Api } from '@/services/api/v1';
 import type { Track } from '@/types/models';
 import { log } from '@/utils/logger';
-import { fromApiTrack, playerSyncEnabled, toApiTrack, trackKey } from './playerTrack';
+import { canSyncTrack, fromApiTrack, playerSyncEnabled, toApiTrack, trackKey } from './playerTrack';
 
 const LOCAL_KEY = 'favorite-tracks';
 
@@ -30,7 +30,8 @@ export function useIsFavorite(track: Track | null | undefined): boolean {
  * Favourite tracks. With `player.sync` they live on the server (the web app
  * and every device see the same ones); otherwise on this device. The device
  * list is uploaded once when the server starts supporting them, so nothing
- * marked before is lost.
+ * marked before is lost. Cue sheet tracks always stay on the device: the
+ * server stores whole files, not slices of them.
  */
 class FavoritesService {
   private local: FavoriteEntry[] | null = null;
@@ -54,13 +55,15 @@ class FavoritesService {
         if (await playerSyncEnabled()) {
           const api = (await getV1Api()).player;
           const local = await this.readLocal();
-          if (local.length > 0) {
+          const upload = local.filter((e) => canSyncTrack(e.track));
+          if (upload.length > 0) {
             // Bring the favourites marked on this device before the server had them
-            for (const entry of local) await api.addFavorite(toApiTrack(entry.track)).catch(() => {});
-            await this.writeLocal([]);
+            for (const entry of upload) await api.addFavorite(toApiTrack(entry.track)).catch(() => {});
+            await this.writeLocal(local.filter((e) => !canSyncTrack(e.track)));
           }
           const keys = await api.favoriteKeys();
-          useFavoritesStore.setState({ keys: new Set(keys ?? []), loaded: true });
+          const deviceOnly = (this.local ?? []).map((e) => trackKey(e.track));
+          useFavoritesStore.setState({ keys: new Set([...(keys ?? []), ...deviceOnly]), loaded: true });
           return;
         }
       } catch (error) {
@@ -82,7 +85,7 @@ class FavoritesService {
     useFavoritesStore.setState({ keys });
 
     try {
-      if (await playerSyncEnabled()) {
+      if (canSyncTrack(track) && await playerSyncEnabled()) {
         const api = (await getV1Api()).player;
         if (add) await api.addFavorite(toApiTrack(track));
         else await api.removeFavorite(key);
@@ -105,13 +108,19 @@ class FavoritesService {
   async list(): Promise<Track[]> {
     if (await playerSyncEnabled()) {
       const api = (await getV1Api()).player;
-      const tracks: Track[] = [];
+      const entries: FavoriteEntry[] = [];
+      let total = 0;
       for (let page = 1; page <= 20; page++) {
         const result = await api.favorites({ page, pageSize: 500 });
-        tracks.push(...(result?.items ?? []).map(fromApiTrack));
-        if (!result || tracks.length >= result.total || result.items.length === 0) break;
+        for (const item of result?.items ?? []) {
+          entries.push({ track: fromApiTrack(item), addedAt: Date.parse(item.addedAt) || 0 });
+        }
+        total = entries.length;
+        if (!result || total >= result.total || result.items.length === 0) break;
       }
-      return tracks;
+      // Plus the cue sheet tracks kept on this device, newest first overall
+      entries.push(...(await this.readLocal()).filter((e) => !canSyncTrack(e.track)));
+      return entries.sort((a, b) => b.addedAt - a.addedAt).map((e) => e.track);
     }
     return (await this.readLocal()).map((e) => e.track);
   }
