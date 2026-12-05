@@ -28,6 +28,14 @@ desde el navegador).
   guarda ficheros enteros, no fragmentos.
 - **Datos de audio de Telegram**: título, intérprete, duración y carátula de los audios del
   canal sin descargar el fichero, en las listas y en el reproductor.
+- **Audiolibros** (servidores con audiolibros): «Seguir escuchando», biblioteca con portadas y
+  progreso, autores, series, terminados y búsqueda; ficha del libro con narrador, serie,
+  descripción, capítulos y marcadores. Se escuchan con el mismo reproductor en modo audiolibro:
+  continúa donde se dejó (también desde otro dispositivo), capítulo actual en la pantalla de
+  bloqueo, capítulo anterior/siguiente, −15 s / +30 s, velocidad 0,5–3× sin cambiar el tono,
+  temporizador «al final del capítulo» y marcadores con nota. El progreso se envía cada 15 s, al
+  pausar y al salir, y sin conexión se guarda en el dispositivo y se envía al volver. «Descargar»
+  guarda el libro entero para escucharlo sin red.
 - **Transferencias del servidor**: descargas, subidas y tareas en curso, con pausar,
   reanudar, cancelar, reintentar y quitar de la lista.
 - **Refrescar un canal** desde la app: el servidor indexa los ficheros nuevos de
@@ -84,6 +92,7 @@ Algunas funciones dependen de la versión del servidor; la app pregunta qué sop
 | Quitar transferencias de la lista (`transfers.remove`) | Solo "quitar las terminadas" |
 | Hojas CUE como álbumes (`files.cue`) | El `.cue` es un fichero más |
 | Título, intérprete, duración y carátula de Telegram (`files.audioInfo`) | Nombre del fichero hasta leer las etiquetas |
+| Audiolibros (`audiobooks`) | La sección no aparece |
 
 ## Desarrollo
 

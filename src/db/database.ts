@@ -105,6 +105,19 @@ export interface CachedPlaylistEntity {
   cachedAt: Date;
 }
 
+// Listening progress of an audiobook as this device last knew it (v6).
+// `dirty` = 1 until the server has it: the queue flushed when back online.
+export interface AudiobookProgressEntity {
+  bookId: string;
+  positionMs: number;
+  durationMs: number;
+  speed?: number;
+  finished?: boolean;
+  /** Epoch ms of the change on this device. */
+  updatedAt: number;
+  dirty: 0 | 1;
+}
+
 class TFMAudioDatabase extends Dexie {
   serverConfig!: Table<ServerConfigEntity>;
   cachedTracks!: Table<CachedTrackEntity>;
@@ -114,6 +127,7 @@ class TFMAudioDatabase extends Dexie {
   cachedPlaylists!: Table<CachedPlaylistEntity>;
   apiCache!: Table<ApiCacheEntity>;
   smartPlaylists!: Table<SmartPlaylistEntity>;
+  audiobookProgress!: Table<AudiobookProgressEntity>;
 
   constructor() {
     super('TFMAudioDB');
@@ -167,6 +181,19 @@ class TFMAudioDatabase extends Dexie {
       cachedPlaylists: 'id, cachedAt',
       apiCache: 'key',
       smartPlaylists: 'id, updatedAt'
+    });
+
+    // Version 6: audiobook progress kept on the device and queued for the server
+    this.version(6).stores({
+      serverConfig: '++id',
+      cachedTracks: 'id, channelId, cachedAt, lastPlayedAt',
+      offlinePlaylists: 'id, autoSync',
+      downloadQueue: '++id, trackId, status, addedAt',
+      playHistory: '++id, trackId, playedAt',
+      cachedPlaylists: 'id, cachedAt',
+      apiCache: 'key',
+      smartPlaylists: 'id, updatedAt',
+      audiobookProgress: 'bookId, dirty'
     });
   }
 }

@@ -101,6 +101,21 @@ export interface Track {
    * cache and downloads are shared by every track of it.
    */
   clip?: TrackClip;
+  /**
+   * Audio file of an audiobook: the queue holds the book's files in order
+   * and the audiobook session maps the player position to the book timeline.
+   * Those tracks stay out of resume points, history and favourites (the
+   * book keeps its own progress on the server).
+   */
+  audiobook?: TrackAudiobook;
+}
+
+export interface TrackAudiobook {
+  bookId: string;
+  /** Index of this file in the book. */
+  index: number;
+  /** Where this file starts on the book timeline (ms). */
+  startMs: number;
 }
 
 /** A slice of an audio file described by a cue sheet. */

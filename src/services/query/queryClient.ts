@@ -55,5 +55,10 @@ export const queryKeys = {
   playlists: {
     all: ['playlists', 'all'] as const
   },
-  search: (q: string, scope: string) => ['search', q, scope] as const
+  search: (q: string, scope: string) => ['search', q, scope] as const,
+  audiobooks: {
+    all: ['audiobooks'] as const,
+    continue: ['audiobooks', 'continue'] as const,
+    detail: (id: string) => ['audiobooks', 'detail', id] as const
+  }
 };

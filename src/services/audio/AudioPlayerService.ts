@@ -21,7 +21,7 @@ import { useUiStore } from '@/stores/uiStore';
 import { EQ_BANDS } from '@/utils/eqPresets';
 import { log } from '@/utils/logger';
 import { t } from '@/i18n';
-import type { Track } from '@/types/models';
+import type { RepeatMode, Track } from '@/types/models';
 
 // When this many (or fewer) tracks remain after the current one, page in more
 const QUEUE_PREFETCH_THRESHOLD = 10;
@@ -39,6 +39,28 @@ const SLEEP_FADE_SECONDS = 10;
 
 // Never crossfade tracks shorter than this many times the fade length
 const MIN_CROSSFADE_TRACK_RATIO = 3;
+
+// Streamed audiobook files bigger than this are not auto-cached: the whole
+// file is held in memory while it downloads (use "Download" for those)
+const AUTO_CACHE_MAX_AUDIOBOOK_BYTES = 200 * 1024 * 1024;
+
+/**
+ * A playback mode layered on the queue (audiobooks): it names the tracks it
+ * owns and takes over what means something else for them: the lock screen
+ * texts, previous/next (chapters) and the seek buttons (book time).
+ */
+export interface PlaybackDelegate {
+  owns(track: Track | null | undefined): boolean;
+  /** Lock screen texts; null keeps the track's own. */
+  metadata(track: Track): { title: string; artist: string; album: string } | null;
+  next(): void | Promise<void>;
+  previous(): void | Promise<void>;
+  /** Seek buttons and media keys: move by `seconds` (negative = back). */
+  skip(seconds: number): void;
+  /** Default media-key skips in seconds. */
+  readonly skipBackSeconds: number;
+  readonly skipForwardSeconds: number;
+}
 
 interface ElementNodes {
   source: MediaElementAudioSourceNode;
@@ -129,6 +151,10 @@ class AudioPlayerService {
   // Restored session: where to resume when play is first pressed
   private resumeAt: number | null = null;
 
+  // Audiobook mode (see PlaybackDelegate) and its own speed
+  private delegate: PlaybackDelegate | null = null;
+  private audiobookRate = 1;
+
   // Web Audio: visualizer + sound enhancement DSP chain
   private audioContext: AudioContext | null = null;
   private analyserNode: AnalyserNode | null = null;
@@ -165,6 +191,8 @@ class AudioPlayerService {
     useSettingsStore.subscribe((s, prev) => {
       if (s.playbackRate !== prev.playbackRate) {
         this.elements.forEach((el) => {
+          // Audiobooks keep the speed of the book
+          if (this.elementTrack.get(el)?.audiobook) return;
           el.defaultPlaybackRate = s.playbackRate || 1;
           el.playbackRate = s.playbackRate || 1;
         });
@@ -200,6 +228,8 @@ class AudioPlayerService {
     el.preload = 'auto';
     // CORS for the visualizer / Web Audio graph
     el.crossOrigin = 'anonymous';
+    // Speech at 1.5x must not sound like chipmunks (the default, made explicit)
+    el.preservesPitch = true;
     return el;
   }
 
@@ -270,7 +300,7 @@ class AudioPlayerService {
     this.elementTracks.set(el, track.fileId);
     this.elementTrack.set(el, track);
     this.clips.set(el, clipOf(track));
-    const rate = useSettingsStore.getState().playbackRate || 1;
+    const rate = this.rateFor(track);
     el.defaultPlaybackRate = rate;
     el.playbackRate = rate;
     this.applyLevel(el);
@@ -298,6 +328,46 @@ class AudioPlayerService {
     } catch (error) {
       log.debug('No ReplayGain for', track.fileName, error);
     }
+  }
+
+  private rateFor(track: Track): number {
+    return track.audiobook ? this.audiobookRate : useSettingsStore.getState().playbackRate || 1;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Playback modes (audiobooks)
+  // ---------------------------------------------------------------------------
+
+  /** Installs the audiobook mode (one at a time). */
+  setDelegate(delegate: PlaybackDelegate | null): void {
+    this.delegate = delegate;
+  }
+
+  private delegateOwnsCurrent(): boolean {
+    return !!this.delegate?.owns(usePlayerStore.getState().currentTrack);
+  }
+
+  /** Speed of audiobook tracks (0.5-3, pitch kept). */
+  setAudiobookRate(rate: number): void {
+    this.audiobookRate = Math.min(3, Math.max(0.5, rate || 1));
+    this.elements.forEach((el) => {
+      if (!this.elementTrack.get(el)?.audiobook) return;
+      el.defaultPlaybackRate = this.audiobookRate;
+      el.playbackRate = this.audiobookRate;
+    });
+    this.updatePositionState();
+  }
+
+  /** Lock screen texts again (the delegate's chapter changed). */
+  refreshMediaSession(): void {
+    this.updateMediaSession();
+  }
+
+  /** Shuffle and repeat as they apply to the current track: never inside a book. */
+  private modes(): { shuffle: boolean; repeatMode: RepeatMode } {
+    const { shuffle, repeatMode, currentTrack } = usePlayerStore.getState();
+    if (currentTrack?.audiobook) return { shuffle: false, repeatMode: 'none' };
+    return { shuffle, repeatMode };
   }
 
   setVolume(volume: number): void {
@@ -724,10 +794,18 @@ class AudioPlayerService {
         if (details.seekTime !== undefined) this.seek(details.seekTime);
       }],
       ['seekbackward', (details) => {
+        if (this.delegate && this.delegateOwnsCurrent()) {
+          this.delegate.skip(-(details.seekOffset || this.delegate.skipBackSeconds));
+          return;
+        }
         const skip = details.seekOffset || useSettingsStore.getState().skipBackSeconds || 10;
         this.seek(Math.max(this.currentTime - skip, 0));
       }],
       ['seekforward', (details) => {
+        if (this.delegate && this.delegateOwnsCurrent()) {
+          this.delegate.skip(details.seekOffset || this.delegate.skipForwardSeconds);
+          return;
+        }
         const skip = details.seekOffset || useSettingsStore.getState().skipForwardSeconds || 10;
         this.seek(Math.min(this.currentTime + skip, this.duration));
       }]
@@ -746,10 +824,12 @@ class AudioPlayerService {
     const track = usePlayerStore.getState().currentTrack;
     if (!track) return;
 
+    // Audiobooks: the chapter is the title
+    const custom = this.delegate?.owns(track) ? this.delegate.metadata(track) : null;
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: track.title || track.fileName,
-      artist: track.artist || track.channelName,
-      album: track.album || '',
+      title: custom?.title ?? (track.title || track.fileName),
+      artist: custom?.artist ?? (track.artist || track.channelName),
+      album: custom?.album ?? (track.album || ''),
       artwork: this.artworkFor()
     });
     this.updatePositionState();
@@ -842,7 +922,8 @@ class AudioPlayerService {
     }
     // Attachments of messages not in the index play through the v1 endpoint,
     // and so do cue sheet tracks of shared collections
-    const url = isMessageTrack(track) || (track.clip && track.streamUrl.includes('/api/v1/'))
+    // Audiobook files play the URL the server gave (already on our server)
+    const url = isMessageTrack(track) || track.audiobook || (track.clip && track.streamUrl.includes('/api/v1/'))
       ? appendApiKey(track.streamUrl, await apiClient.getApiKey())
       : track.isLocalFile
         ? await buildLocalStreamUrlWithAuth(track.filePath)
@@ -922,7 +1003,8 @@ class AudioPlayerService {
 
   /** Index that follows the current one (planned ahead for shuffle). */
   private peekNextIndex(): number {
-    const { queue, currentIndex, shuffle, repeatMode } = usePlayerStore.getState();
+    const { queue, currentIndex } = usePlayerStore.getState();
+    const { shuffle, repeatMode } = this.modes();
     if (queue.length === 0) return -1;
     if (shuffle) {
       if (queue.length < 2) return repeatMode === 'all' ? currentIndex : -1;
@@ -945,7 +1027,8 @@ class AudioPlayerService {
 
   // Load the next track into the standby element while this one plays
   private maybePrepareNext(): void {
-    const { queue, repeatMode } = usePlayerStore.getState();
+    const { queue } = usePlayerStore.getState();
+    const { repeatMode } = this.modes();
     if (repeatMode === 'one' || this.transitioning || this.outgoing) return;
     const duration = this.trackDuration();
     if (!Number.isFinite(duration)) return;
@@ -998,7 +1081,8 @@ class AudioPlayerService {
     const duration = this.trackDuration(el);
     if (!Number.isFinite(duration) || duration <= 0) return;
 
-    const { queue, currentIndex, repeatMode, shuffle, sleepAtEndOfTrack, currentTrack } = usePlayerStore.getState();
+    const { queue, currentIndex, sleepAtEndOfTrack, currentTrack } = usePlayerStore.getState();
+    const { repeatMode, shuffle } = this.modes();
     const hasFollowUp =
       !sleepAtEndOfTrack &&
       (repeatMode === 'one' || repeatMode === 'all' || (shuffle && queue.length > 1) || currentIndex < queue.length - 1);
@@ -1142,8 +1226,9 @@ class AudioPlayerService {
     this.resumeAt = null;
     this.clipEndHandled = false;
 
-    // Long audio (podcasts, audiobooks) starts where it was left
-    if (options.startAt === undefined) {
+    // Long audio (podcasts, audiobooks) starts where it was left; audiobook
+    // files are placed by their session, from the book's progress
+    if (options.startAt === undefined && !track.audiobook) {
       const resume = resumeService.positionFor(track);
       if (resume !== null) {
         options = { ...options, startAt: resume };
@@ -1271,7 +1356,7 @@ class AudioPlayerService {
       this.startHealthMonitor();
       this.refreshVisualizer();
 
-      if (!blob) {
+      if (!blob && !(track.audiobook && track.fileSize > AUTO_CACHE_MAX_AUDIOBOOK_BYTES)) {
         // By file: every clip of it shares the cached copy
         playbackCache.cacheTrackInBackground(track).catch(() => {});
       }
@@ -1285,7 +1370,10 @@ class AudioPlayerService {
     }
   }
 
-  async playAtIndex(index: number, options: { auto?: boolean; crossfadeSeconds?: number; quietOutgoing?: boolean } = {}): Promise<void> {
+  async playAtIndex(
+    index: number,
+    options: { auto?: boolean; crossfadeSeconds?: number; quietOutgoing?: boolean; startAt?: number } = {}
+  ): Promise<void> {
     const store = usePlayerStore.getState();
     const { queue } = store;
     if (index >= 0 && index < queue.length) {
@@ -1476,6 +1564,11 @@ class AudioPlayerService {
   }
 
   async next(options: { auto?: boolean; crossfadeSeconds?: number; quietOutgoing?: boolean } = {}): Promise<void> {
+    // Pressed by the user in a book: next chapter. Changeovers stay per file
+    if (!options.auto && this.delegate && this.delegateOwnsCurrent()) {
+      await this.delegate.next();
+      return;
+    }
     const { queue } = usePlayerStore.getState();
     if (queue.length === 0) return;
     const nextIndex = this.peekNextIndex();
@@ -1488,6 +1581,10 @@ class AudioPlayerService {
   }
 
   async previous(): Promise<void> {
+    if (this.delegate && this.delegateOwnsCurrent()) {
+      await this.delegate.previous();
+      return;
+    }
     const { queue, currentIndex, repeatMode } = usePlayerStore.getState();
     if (queue.length === 0) return;
     if (this.currentTime > 3) {
@@ -1504,6 +1601,10 @@ class AudioPlayerService {
   }
 
   async skipToPrevious(): Promise<void> {
+    if (this.delegate && this.delegateOwnsCurrent()) {
+      await this.delegate.previous();
+      return;
+    }
     const { queue, currentIndex, repeatMode } = usePlayerStore.getState();
     if (queue.length === 0) return;
     if (currentIndex > 0) {
@@ -1514,7 +1615,8 @@ class AudioPlayerService {
   }
 
   private async handleTrackEnd(): Promise<void> {
-    const { repeatMode, sleepAtEndOfTrack } = usePlayerStore.getState();
+    const { sleepAtEndOfTrack } = usePlayerStore.getState();
+    const { repeatMode } = this.modes();
     if (sleepAtEndOfTrack) {
       this.finishSleep();
       return;
@@ -1543,6 +1645,7 @@ class AudioPlayerService {
   }
 
   cancelSleepTimer(): void {
+    // Also clears "end of chapter" (audiobooks)
     usePlayerStore.getState().setSleepTimer(null, false);
     this.setLevel(this.audio, 1);
   }

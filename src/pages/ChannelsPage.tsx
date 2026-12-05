@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Search, Star, Radio, FolderOpen, ChevronRight, HardDrive, X, Share2, ServerCog } from 'lucide-react';
+import { Search, Star, Radio, FolderOpen, ChevronRight, HardDrive, X, Share2, ServerCog, BookAudio } from 'lucide-react';
 import { Header } from '@/components/layout/Header';
 import { ChannelAvatar } from '@/components/channels/ChannelAvatar';
 import { Input } from '@/components/common/Input';
@@ -298,6 +298,9 @@ function LocalFilesEntry({ onNavigate }: LocalFilesEntryProps) {
   const { features } = useServerFeatures();
   const entries = [
     { to: '/local', icon: <HardDrive className="w-7 h-7 text-emerald-400" aria-hidden />, tint: 'bg-emerald-500/20', title: t('Local Files'), text: t("Browse files from server's local storage") },
+    ...(features.has('audiobooks')
+      ? [{ to: '/audiobooks', icon: <BookAudio className="w-7 h-7 text-violet-400" aria-hidden />, tint: 'bg-violet-500/20', title: t('Audiobooks'), text: t('Continue listening, chapters and bookmarks') }]
+      : []),
     ...(features.has('shares.browse')
       ? [{ to: '/shares', icon: <Share2 className="w-7 h-7 text-sky-400" aria-hidden />, tint: 'bg-sky-500/20', title: t('Shared collections'), text: t('Files other people shared with this server (read only)') }]
       : []),

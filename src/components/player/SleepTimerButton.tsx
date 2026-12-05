@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Moon } from 'lucide-react';
 import { audioPlayer } from '@/services/audio/AudioPlayerService';
 import { usePlayerStore } from '@/stores/playerStore';
+import { audiobookPlayback } from '@/services/audiobooks/AudiobookPlayback';
 import { t } from '@/i18n';
 
 const MINUTE_OPTIONS = [15, 30, 45, 60, 90];
@@ -23,11 +24,15 @@ function useRemaining(endsAt: number | null): string | null {
 /** Moon button with the sleep timer menu; shows the countdown while active. */
 export function SleepTimerButton({ size = 'md', placement = 'down' }: { size?: 'md' | 'lg'; placement?: 'up' | 'down' }) {
   const endsAt = usePlayerStore((s) => s.sleepTimerEndsAt);
-  const atEnd = usePlayerStore((s) => s.sleepAtEndOfTrack);
+  const atEndOfTrack = usePlayerStore((s) => s.sleepAtEndOfTrack);
+  const atChapterEnd = usePlayerStore((s) => s.sleepAtEndOfChapter);
+  // Audiobooks: "end of this chapter" instead of "end of this track"
+  const inBook = usePlayerStore((s) => !!s.currentTrack?.audiobook);
+  const atEnd = atEndOfTrack && !atChapterEnd;
   const remaining = useRemaining(endsAt);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const active = !!endsAt || atEnd;
+  const active = !!endsAt || atEndOfTrack || atChapterEnd;
 
   useEffect(() => {
     if (!open) return;
@@ -48,13 +53,14 @@ export function SleepTimerButton({ size = 'md', placement = 'down' }: { size?: '
     };
   }, [open]);
 
-  const choose = (value: number | 'track' | 'off') => {
+  const choose = (value: number | 'track' | 'chapter' | 'off') => {
     if (value === 'off') audioPlayer.cancelSleepTimer();
+    else if (value === 'chapter') audiobookPlayback.sleepAtChapterEnd();
     else audioPlayer.setSleepTimer(value);
     setOpen(false);
   };
 
-  const item = (label: string, value: number | 'track' | 'off', selected: boolean) => (
+  const item = (label: string, value: number | 'track' | 'chapter' | 'off', selected: boolean) => (
     <button
       key={label}
       role="menuitemradio"
@@ -72,7 +78,7 @@ export function SleepTimerButton({ size = 'md', placement = 'down' }: { size?: '
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={active ? t('Sleep timer: {time}', { time: remaining ?? t('end of track') }) : t('Sleep timer')}
+        aria-label={active ? t('Sleep timer: {time}', { time: remaining ?? (atChapterEnd ? t('end of chapter') : t('end of track')) }) : t('Sleep timer')}
         title={t('Sleep timer')}
         className={`flex items-center gap-1 p-2 rounded-full transition-colors ${active ? 'text-amber-300' : 'text-slate-400 hover:text-white'}`}
       >
@@ -83,7 +89,9 @@ export function SleepTimerButton({ size = 'md', placement = 'down' }: { size?: '
         <div role="menu" className={`absolute right-0 ${placement === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'} z-[80] w-48 py-1 rounded-xl bg-slate-800 border border-slate-700 shadow-2xl`}>
           <p className="px-4 py-2 text-xs uppercase tracking-wide text-slate-500">{t('Stop playing in')}</p>
           {MINUTE_OPTIONS.map((m) => item(t('{count} minutes', { count: m }), m, false))}
-          {item(t('End of this track'), 'track', atEnd)}
+          {inBook
+            ? item(t('End of this chapter'), 'chapter', atChapterEnd)
+            : item(t('End of this track'), 'track', atEnd)}
           {active && item(t('Turn off'), 'off', false)}
         </div>
       )}

@@ -75,6 +75,23 @@ export default defineConfig({
               },
               networkTimeoutSeconds: 4
             }
+          },
+          {
+            // Audiobook covers and Telegram thumbnails: images that never
+            // change for a URL, kept so the audiobook library shows its
+            // covers offline. The server is cross-origin, so match on the
+            // path (a RegExp would have to match from the URL start).
+            urlPattern: ({ url }) =>
+              /^\/api\/v1\/(library\/images\/|channels\/[^/]+\/messages\/\d+\/thumbnail)/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'cover-cache',
+              expiration: {
+                maxEntries: 600,
+                maxAgeSeconds: 60 * 24 * 60 * 60
+              },
+              cacheableResponse: { statuses: [200] }
+            }
           }
         ]
       }
