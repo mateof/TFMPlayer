@@ -15,6 +15,7 @@ import { storageService } from '@/services/storage/StorageService';
 import { startServerEvents } from '@/services/events/serverEvents';
 import { resumeService } from '@/services/player/ResumeService';
 import { favoritesService } from '@/services/player/FavoritesService';
+import { audiobookPlayback } from '@/services/audiobooks/AudiobookPlayback';
 import { queryClient, queryPersister, PERSIST_MAX_AGE, QUERY_CACHE_BUSTER } from '@/services/query/queryClient';
 import { t } from '@/i18n';
 
@@ -40,6 +41,8 @@ const FavoriteTracksPage = named(() => import('@/pages/FavoriteTracksPage'), 'Fa
 const TransfersPage = named(() => import('@/pages/TransfersPage'), 'TransfersPage');
 const SharesPage = named(() => import('@/pages/SharesPage'), 'SharesPage');
 const SharedCollectionPage = named(() => import('@/pages/SharedCollectionPage'), 'SharedCollectionPage');
+const AudiobooksPage = named(() => import('@/pages/AudiobooksPage'), 'AudiobooksPage');
+const AudiobookDetailPage = named(() => import('@/pages/AudiobookDetailPage'), 'AudiobookDetailPage');
 
 function AppContent() {
   const { isConfigured, setConfigured } = useSettingsStore();
@@ -55,6 +58,8 @@ function AppContent() {
 
   useEffect(() => {
     if (!isConfigured) return;
+    // Audiobook mode on the player, progress sync and its offline queue
+    audiobookPlayback.start();
     // Bring back the queue and track from the last session (paused)
     audioPlayer.restoreSession();
     playlistSyncService.start();
@@ -101,6 +106,8 @@ function AppContent() {
               <Route path="/transfers" element={<TransfersPage />} />
               <Route path="/shares" element={<SharesPage />} />
               <Route path="/shares/:id" element={<SharedCollectionPage />} />
+              <Route path="/audiobooks" element={<AudiobooksPage />} />
+              <Route path="/audiobooks/:id" element={<AudiobookDetailPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/channels" replace />} />

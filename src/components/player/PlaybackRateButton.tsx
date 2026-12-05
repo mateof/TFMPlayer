@@ -1,15 +1,23 @@
 import { useSettingsStore } from '@/stores/settingsStore';
+import { usePlayerStore } from '@/stores/playerStore';
+import { audiobookPlayback, useAudiobookSession } from '@/services/audiobooks/AudiobookPlayback';
 import { t } from '@/i18n';
 
 const RATES = [1, 1.25, 1.5, 1.75, 2, 0.75];
 
 /** Cycles the playback speed (1× → 1.25× → … → 0.75× → 1×). */
 export function PlaybackRateButton({ size = 'md' }: { size?: 'md' | 'lg' }) {
-  const rate = useSettingsStore((s) => s.playbackRate);
+  const musicRate = useSettingsStore((s) => s.playbackRate);
   const setPlayback = useSettingsStore((s) => s.setPlayback);
+  // An audiobook keeps its own speed
+  const inBook = usePlayerStore((s) => !!s.currentTrack?.audiobook);
+  const bookRate = useAudiobookSession((s) => s.speed);
+  const rate = inBook ? bookRate : musicRate;
   const next = () => {
     const i = RATES.indexOf(rate);
-    setPlayback({ playbackRate: RATES[(i + 1) % RATES.length] ?? 1 });
+    const value = RATES[(i + 1) % RATES.length] ?? 1;
+    if (inBook) audiobookPlayback.setSpeed(value);
+    else setPlayback({ playbackRate: value });
   };
   const label = `${rate}×`;
   return (

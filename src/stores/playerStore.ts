@@ -41,6 +41,7 @@ interface PlayerState {
   savedPosition: number; // Last known position, restored with the queue on startup
   sleepTimerEndsAt: number | null; // Epoch ms when the sleep timer pauses playback
   sleepAtEndOfTrack: boolean; // Sleep timer set to "end of this track"
+  sleepAtEndOfChapter: boolean; // Audiobooks: sleep timer set to "end of this chapter"
 
   // Actions
   setCurrentTrack: (track: Track | null) => void;
@@ -53,7 +54,9 @@ interface PlayerState {
   setCachedPercent: (percent: number) => void;
   setQueueSource: (source: QueueSource | null) => void;
   setSavedPosition: (position: number) => void;
+  /** Any change of the sleep timer clears "end of chapter". */
   setSleepTimer: (endsAt: number | null, atEndOfTrack: boolean) => void;
+  setSleepAtEndOfChapter: () => void;
   setVolume: (volume: number) => void;
   toggleShuffle: () => void;
   cycleRepeatMode: () => void;
@@ -99,6 +102,7 @@ export const usePlayerStore = create<PlayerState>()(
       savedPosition: 0,
       sleepTimerEndsAt: null,
       sleepAtEndOfTrack: false,
+      sleepAtEndOfChapter: false,
 
       setCurrentTrack: (track) => set({ currentTrack: track }),
       // Replacing the queue invalidates any previous paginated source; the new
@@ -111,7 +115,8 @@ export const usePlayerStore = create<PlayerState>()(
       setBufferedRanges: (ranges) => set({ bufferedRanges: ranges }),
       setCachedPercent: (percent) => set({ cachedPercent: percent }),
       setSavedPosition: (savedPosition) => set({ savedPosition }),
-      setSleepTimer: (sleepTimerEndsAt, sleepAtEndOfTrack) => set({ sleepTimerEndsAt, sleepAtEndOfTrack }),
+      setSleepTimer: (sleepTimerEndsAt, sleepAtEndOfTrack) => set({ sleepTimerEndsAt, sleepAtEndOfTrack, sleepAtEndOfChapter: false }),
+      setSleepAtEndOfChapter: () => set({ sleepTimerEndsAt: null, sleepAtEndOfTrack: false, sleepAtEndOfChapter: true }),
       setQueueSource: (source) => set({ queueSource: source }),
       setVolume: (volume) => set({ volume }),
       toggleShuffle: () => set((s) => ({ shuffle: !s.shuffle })),

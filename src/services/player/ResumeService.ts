@@ -80,7 +80,8 @@ class ResumeService {
 
   /** Playback progress of the current track (timeupdate, pause, end). */
   report(track: Track | null, position: number, duration: number, flush = false): void {
-    if (!track || !useSettingsStore.getState().resumeLongTracks) return;
+    // Audiobooks keep their own progress (per book, on the server)
+    if (!track || track.audiobook || !useSettingsStore.getState().resumeLongTracks) return;
     if (!Number.isFinite(duration) || duration < LONG_TRACK_SECONDS || !Number.isFinite(position)) return;
     const key = trackKey(track);
 

@@ -34,6 +34,8 @@ class PlayHistoryService {
   tick(track: Track | null, position: number, duration: number, playing: boolean): void {
     const cur = this.current;
     if (!cur || !track || trackUid(cur.track) !== trackUid(track) || cur.recorded) return;
+    // Audiobook files are not songs: the book's progress tracks them
+    if (track.audiobook) return;
     if (playing && cur.lastPos >= 0) {
       const delta = position - cur.lastPos;
       // Ignore seeks and loop wraps: only small forward steps are listening

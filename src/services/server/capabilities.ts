@@ -30,7 +30,9 @@ export type ServerFeature =
   | 'audio.transcode'
   // Cue sheets (an album in one file) and the audio details Telegram keeps
   | 'files.cue'
-  | 'files.audioInfo';
+  | 'files.audioInfo'
+  // Audiobook catalogue, progress and bookmarks (/api/v1/audiobooks)
+  | 'audiobooks';
 
 export interface ServerCapabilities {
   apiVersion: number;

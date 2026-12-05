@@ -122,6 +122,8 @@ export interface RequestOptions {
   body?: unknown;
   signal?: AbortSignal;
   headers?: Record<string, string>;
+  /** Let the request outlive the page (sent from pagehide/visibilitychange). */
+  keepalive?: boolean;
 }
 
 export interface UploadRequestOptions {
@@ -265,7 +267,8 @@ export class HttpClient {
         headers,
         body,
         credentials: 'omit',
-        signal: options.signal
+        signal: options.signal,
+        keepalive: options.keepalive
       });
     } catch (err) {
       if (options.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {

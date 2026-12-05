@@ -3,9 +3,10 @@ import { NavLink } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Radio, HardDrive, ListMusic, Download, Settings, Star, Loader2, AudioLines, Search, ListPlus, History,
-  ServerCog, Share2, Heart
+  ServerCog, Share2, Heart, BookAudio
 } from 'lucide-react';
 import { useServerFeatures } from '@/hooks/useServerFeatures';
+import { useAudiobooksAvailable } from '@/hooks/audiobookQueries';
 import { useDownloadStore } from '@/services/download/DownloadManager';
 import { useChannelRefreshStore } from '@/services/channelRefresh/ChannelRefreshService';
 import { useFavoriteChannelsQuery, usePlaylistsQuery } from '@/hooks/queries';
@@ -21,6 +22,7 @@ const navItems: { to: string; icon: typeof Radio; label: string; feature?: strin
   { to: '/channels', icon: Radio, label: t('Channels') },
   { to: '/search', icon: Search, label: t('Search') },
   { to: '/local', icon: HardDrive, label: t('Local files') },
+  { to: '/audiobooks', icon: BookAudio, label: t('Audiobooks'), feature: 'audiobooks' },
   { to: '/shares', icon: Share2, label: t('Shared collections'), feature: 'shares.browse' },
   { to: '/playlists', icon: ListMusic, label: t('Playlists') },
   { to: '/favorite-tracks', icon: Heart, label: t('Favourite tracks') },
@@ -43,6 +45,8 @@ export function Sidebar() {
   const favorites = useFavoriteChannelsQuery().data ?? [];
   const playlists = usePlaylistsQuery().data ?? [];
   const { features } = useServerFeatures();
+  const audiobooks = useAudiobooksAvailable().available;
+  const hasFeature = (feature: string) => (feature === 'audiobooks' ? audiobooks : features.has(feature));
 
   return (
     <aside className="flex flex-col h-full min-h-0 bg-slate-950 border-r border-slate-800" aria-label={t('Main navigation')}>
@@ -52,7 +56,7 @@ export function Sidebar() {
       </div>
 
       <nav className="px-3 space-y-1">
-        {navItems.filter((item) => !item.feature || features.has(item.feature)).map(({ to, icon: Icon, label }) => (
+        {navItems.filter((item) => !item.feature || hasFeature(item.feature)).map(({ to, icon: Icon, label }) => (
           <NavLink key={to} to={to} className={linkClass}>
             <Icon className="w-5 h-5" aria-hidden />
             <span className="flex-1">{label}</span>

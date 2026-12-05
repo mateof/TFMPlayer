@@ -24,7 +24,7 @@ import {
 import { useAudioPlayer } from '@/hooks/useAudioPlayer';
 import { formatDuration, formatFileSize } from '@/utils/format';
 import { getPreloadedRanges } from '@/utils/preload';
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, useMemo } from 'react';
 import { PlaylistPicker } from '@/components/playlists/PlaylistPicker';
 import { useUiStore } from '@/stores/uiStore';
 import { usePlayerStore } from '@/stores/playerStore';
@@ -35,6 +35,12 @@ import { cacheService } from '@/services/cache/CacheService';
 import { AudioEqualizer } from './AudioEqualizer';
 import { QueueList } from './QueueList';
 import { SleepTimerButton } from './SleepTimerButton';
+import { useAudiobookSession } from '@/services/audiobooks/AudiobookPlayback';
+
+// Only needed while an audiobook plays: its own chunk
+const AudiobookPlayerView = lazy(() =>
+  import('@/components/audiobooks/AudiobookPlayerView').then((m) => ({ default: m.AudiobookPlayerView }))
+);
 import { PlaybackRateButton } from './PlaybackRateButton';
 import { FavoriteButton } from './FavoriteButton';
 import { useMediaQuery, DESKTOP_QUERY } from '@/hooks/useMediaQuery';
@@ -127,6 +133,7 @@ export function PlayerOverlay() {
   const [coverArts, setCoverArts] = useState<Record<string, string>>({});
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const [desktopTab, setDesktopTab] = useState<'queue' | 'details' | 'visualizer'>('queue');
+  const audiobookId = useAudiobookSession((s) => s.book?.id);
 
   const {
     currentTrack,
@@ -373,6 +380,15 @@ export function PlayerOverlay() {
           {t('Go back')}
         </button>
       </div>
+    );
+  }
+
+  // Audiobooks get their own controls (chapters, speed, bookmarks)
+  if (currentTrack.audiobook && currentTrack.audiobook.bookId === audiobookId) {
+    return (
+      <Suspense fallback={<div className="fixed inset-0 z-50 bg-slate-900" />}>
+        <AudiobookPlayerView onClose={handleClose} />
+      </Suspense>
     );
   }
 
