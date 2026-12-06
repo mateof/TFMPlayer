@@ -101,6 +101,23 @@ describe('AudioPlayerService track changes', () => {
     audioPlayer.stop();
   });
 
+  it('retries a stream cut halfway from where it stopped, not from the start', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const el = await startQueue(['a', 'b']);
+      tick(el, 60);
+      const play = vi.spyOn(audioPlayer, 'play');
+      Object.defineProperty(el, 'error', { configurable: true, value: { code: 2, message: 'network' } });
+      el.dispatchEvent(new Event('error'));
+      vi.advanceTimersByTime(1000);
+      expect(play).toHaveBeenCalledWith(expect.objectContaining({ fileId: 'a' }), undefined, undefined, { startAt: 60 });
+      play.mockRestore();
+      delete (el as unknown as { error?: unknown }).error;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('prepares the next track in the other element before the end', async () => {
     const a = await startQueue(['a', 'b']);
     const [e0, e1] = internals().elements;
