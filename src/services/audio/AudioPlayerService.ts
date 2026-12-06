@@ -760,9 +760,13 @@ class AudioPlayerService {
         }
         if (this.errorRetryCount < 2) {
           this.errorRetryCount++;
-          log.warn(`Retrying track after error (attempt ${this.errorRetryCount})`);
+          // Go on where it stopped: a stream cut halfway (the server, the
+          // network) must not send the song back to the start
+          const position = usePlayerStore.getState().position;
+          const startAt = position > 1 ? position : undefined;
+          log.warn(`Retrying track after error (attempt ${this.errorRetryCount}) at ${startAt ?? 0}s`);
           window.setTimeout(() => {
-            if (this.playbackIntent) this.play(currentTrack).catch(() => {});
+            if (this.playbackIntent) this.play(currentTrack, undefined, undefined, { startAt }).catch(() => {});
           }, 1000);
           return;
         }
