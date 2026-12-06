@@ -17,7 +17,7 @@ import { fileToTrack } from '@/utils/channelTracks';
 import { localFileToTrack } from '@/utils/collectTracks';
 import { setDragPayload } from '@/utils/dragTracks';
 import { formatDuration, formatFileSize } from '@/utils/format';
-import { audioDetailsLabel, loadAudioInfo, useAudioDetails, withAudioDetails } from '@/services/audio/audioInfo';
+import { audioCoverSrc, audioDetailsLabel, loadAudioInfo, useAudioDetails, withAudioDetails } from '@/services/audio/audioInfo';
 import type { Track } from '@/types/models';
 import { t } from '@/i18n';
 
@@ -42,6 +42,16 @@ function ResultText({ track }: { track: Track }) {
         {track.filePath || track.fileName} · {formatFileSize(track.fileSize)}{duration}
       </p>
     </div>
+  );
+}
+
+/** The cover Telegram keeps for a result, or the music icon. */
+function ResultCover({ track }: { track: Track }) {
+  const cover = audioCoverSrc(useAudioDetails(track.isLocalFile ? undefined : track.channelId, track.fileId));
+  const [failed, setFailed] = useState(false);
+  if (!cover || failed) return <Music className="w-4 h-4" />;
+  return (
+    <img src={cover} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="w-9 h-9 rounded-lg object-cover bg-slate-800" />
   );
 }
 
@@ -253,7 +263,7 @@ export function SearchPage() {
                         aria-label={t(cached.has(track.fileId) ? 'Play {name}, on device' : 'Play {name}', { name: track.title || track.fileName })}
                       >
                         <div className="relative w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0" aria-hidden>
-                          <Music className="w-4 h-4" />
+                          <ResultCover track={track} />
                           {cached.has(track.fileId) && (
                             <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 rounded-full flex items-center justify-center">
                               <Check className="w-2.5 h-2.5 text-white" />
