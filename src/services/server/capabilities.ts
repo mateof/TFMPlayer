@@ -25,6 +25,8 @@ export type ServerFeature =
   // Telegram message history: browse it and play attachments not indexed
   | 'messages.browse'
   | 'messages.content'
+  // Groups with topics: GET /channels/{id}/topics and topicId on the message endpoints
+  | 'messages.topics'
   // Shared player data (favourite tracks, history, resume) and v1 transcoding
   | 'player.sync'
   | 'audio.transcode'

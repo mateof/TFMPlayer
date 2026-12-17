@@ -33,6 +33,7 @@ export type * from './modules/audio';
 export type * from './modules/audiobooks';
 export { AUDIOBOOKS_DISABLED, AUDIOBOOKS_BASE } from './modules/audiobooks';
 export { AUDIO_INFO_MAX_IDS } from './modules/audio';
+export { GENERAL_TOPIC_ID } from './modules/messages';
 
 /** The v1 modules this app uses, on one HTTP client. */
 export function createApiClient(options: HttpClientOptions = {}) {
