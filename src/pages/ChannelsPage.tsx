@@ -11,9 +11,9 @@ import { useChannelsQuery, useFavoriteChannelsQuery, useChannelFoldersQuery, use
 import type { Channel, ChannelFolder } from '@/types/models';
 import { t } from '@/i18n';
 
-type Tab = 'favorites' | 'mine' | 'all' | 'folders' | 'local';
+type Tab = 'favorites' | 'mine' | 'all' | 'groups' | 'folders' | 'local';
 
-const validTabs: Tab[] = ['favorites', 'mine', 'all', 'folders', 'local'];
+const validTabs: Tab[] = ['favorites', 'mine', 'all', 'groups', 'folders', 'local'];
 // Favourites open first: they are what gets played most
 const DEFAULT_TAB: Tab = 'favorites';
 
@@ -104,10 +104,14 @@ export function ChannelsPage() {
   // Channels this account owns (the ones it usually uploads its music to)
   const filteredMine = filteredChannels.filter((ch) => ch.isOwner);
 
+  // Telegram groups and supergroups (with topics or not), not channels or private chats
+  const filteredGroups = filteredChannels.filter((ch) => ch.type === 'group');
+
   const tabs: { key: Tab; label: string }[] = [
     { key: 'favorites', label: t('Favorites') },
     { key: 'mine', label: t('My channels') },
     { key: 'all', label: t('All') },
+    { key: 'groups', label: t('Groups') },
     { key: 'folders', label: t('Folders') },
     { key: 'local', label: t('Local') }
   ];
@@ -199,6 +203,13 @@ export function ChannelsPage() {
             onToggleFavorite={toggleFavorite}
             onSelect={(ch) => navigate(`/channels/${ch.id}`)}
             emptyMessage={t('You do not own any channel')}
+          />
+        ) : activeTab === 'groups' ? (
+          <ChannelList
+            channels={filteredGroups}
+            onToggleFavorite={toggleFavorite}
+            onSelect={(ch) => navigate(`/channels/${ch.id}`)}
+            emptyMessage={t('You are not in any group')}
           />
         ) : activeTab === 'favorites' ? (
           <ChannelList
