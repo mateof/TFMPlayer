@@ -36,7 +36,17 @@ const server: Record<string, string> = {
   'Search the chat audio': 'Buscar en los audios del chat',
   'Straight from Telegram, including what the index does not have yet.': 'Directamente de Telegram, incluido lo que el índice aún no tiene.',
   'Could not read the chat history': 'No se pudo leer el historial del chat',
-  'No audio in this chat': 'No hay audios en este chat'
+  'No audio in this chat': 'No hay audios en este chat',
+  // Groups with topics (forums)
+  'Topics': 'Temas',
+  'Topic': 'Tema',
+  '{count} topics': '{count} temas',
+  'All messages of the group': 'Todos los mensajes del grupo',
+  'This group has topics: choose one to see its audio.': 'Este grupo tiene temas: elige uno para ver sus audios.',
+  'Pinned topic': 'Tema fijado',
+  'Closed topic': 'Tema cerrado',
+  'Last activity: {when}': 'Última actividad: {when}',
+  'No audio in this topic': 'No hay audios en este tema'
 };
 
 export default server;

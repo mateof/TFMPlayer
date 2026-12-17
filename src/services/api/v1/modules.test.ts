@@ -4,6 +4,7 @@ import { createFilesApi } from './modules/files';
 import { createLocalApi } from './modules/local';
 import { createTransfersApi } from './modules/transfers';
 import { createSharesApi } from './modules/shares';
+import { createMessagesApi } from './modules/messages';
 
 function setup(data: unknown = null, page?: unknown) {
   const fetchMock = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ success: true, data, page })));
@@ -99,5 +100,23 @@ describe('shares module', () => {
     await shares.export({ channelId: '1', folderId: 'f', name: 'My music' });
     expect(call(0).url).toBe('http://h/api/v1/shares?page=2&filter=rock');
     expect(call(1).url).toBe('http://h/api/v1/shares/export?channelId=1&folderId=f&name=My+music');
+  });
+});
+
+describe('messages module', () => {
+  it('reads the topics of a group and one topic at a time', async () => {
+    const { http, call } = setup([]);
+    const messages = createMessagesApi(http);
+    await messages.topics('-100');
+    await messages.search('-100', { kind: 'audio', limit: 50, topicId: 7 });
+    await messages.counts('-100', 7);
+    await messages.search('-100', { kind: 'audio', q: 'jazz' });
+    await messages.counts('-100');
+    expect(call(0).url).toBe('http://h/api/v1/channels/-100/topics');
+    expect(call(1).url).toBe('http://h/api/v1/channels/-100/messages/search?kind=audio&limit=50&topicId=7');
+    expect(call(2).url).toBe('http://h/api/v1/channels/-100/messages/counts?topicId=7');
+    // Without a topic: the whole group, as before
+    expect(call(3).url).toBe('http://h/api/v1/channels/-100/messages/search?kind=audio&q=jazz');
+    expect(call(4).url).toBe('http://h/api/v1/channels/-100/messages/counts');
   });
 });

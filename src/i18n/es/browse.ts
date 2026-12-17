@@ -154,7 +154,9 @@ const browse: Record<string, string> = {
   'Size': 'Tamaño',
   'Type': 'Tipo',
   'My channels': 'Mis canales',
-  'You do not own any channel': 'No eres propietario de ningún canal'
+  'You do not own any channel': 'No eres propietario de ningún canal',
+  'Groups': 'Grupos',
+  'You are not in any group': 'No estás en ningún grupo'
 };
 
 export default browse;

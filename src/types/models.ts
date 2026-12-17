@@ -18,6 +18,8 @@ export interface Channel {
   isFavorite: boolean;
   type: 'channel' | 'group' | 'chat';
   fileCount: number;
+  /** A group with topics (forum); missing on older servers. */
+  isForum?: boolean;
 }
 
 export interface ChannelDetail extends Channel {
