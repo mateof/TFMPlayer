@@ -1,9 +1,10 @@
 import { useRef } from 'react';
 import { Pause, Play } from 'lucide-react';
-import { formatDuration } from '@/utils/format';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { t } from '@/i18n';
 import { FavoriteButton } from '../FavoriteButton';
 import { SeekBar, type FaceProps } from './parts';
-import { secondsAhead, segmentsOf } from './skins';
+import { clockText, secondsAhead, segmentsOf } from './skins';
 import { LOW_HIGH, useLevels } from './useLevels';
 
 type P = { p: FaceProps };
@@ -15,11 +16,11 @@ const BARS = [
 ];
 
 /** Clock of a liquid crystal display: the bars that are off still show a little. */
-function SegmentClock({ seconds }: { seconds: number }) {
-  const text = formatDuration(seconds).padStart(5, ' ');
+function SegmentClock({ text: value }: { text: string }) {
+  const text = value.padStart(5, ' ');
   let x = 0;
   return (
-    <svg viewBox={`0 0 ${[...text].reduce((w, c) => w + (c === ':' ? 10 : 25), 0)} 36`} className="lcd-clock" role="img" aria-label={text.trim()}>
+    <svg viewBox={`0 0 ${[...text].reduce((w, c) => w + (c === ':' ? 10 : 25), 0)} 36`} preserveAspectRatio="xMaxYMid" className="lcd-clock" aria-hidden>
       {[...text].map((char, i) => {
         const at = x;
         x += char === ':' ? 10 : 25;
@@ -30,6 +31,23 @@ function SegmentClock({ seconds }: { seconds: number }) {
         return <g key={i} transform={`translate(${at} 0)`}>{BARS.map((d, bar) => <path key={bar} d={d} className={lit[bar] ? '' : 'lcd-off'} />)}</g>;
       })}
     </svg>
+  );
+}
+
+/** The clock is a key: it switches between the time played and the time left. */
+function ClockKey({ position, duration }: { position: number; duration: number }) {
+  const showRemaining = useSettingsStore((s) => s.showRemaining);
+  const setAppearance = useSettingsStore((s) => s.setAppearance);
+  const text = clockText(position, duration, showRemaining);
+  return (
+    <button
+      onClick={() => setAppearance({ showRemaining: !showRemaining })}
+      className="lcd-clock-key"
+      aria-label={showRemaining ? t('Time left: {time}', { time: text.replace('-', '') }) : t('Time played: {time}', { time: text })}
+      title={showRemaining ? t('Show time played') : t('Show time left')}
+    >
+      <SegmentClock text={text} />
+    </button>
   );
 }
 
@@ -63,7 +81,7 @@ export function DiscmanLcd({ p }: P) {
           <LcdDisc on={p.isPlaying} />
           <span className="lcd-small tabular-nums">{String(p.index + 1).padStart(2, '0')}/{String(p.total).padStart(2, '0')}</span>
           <FavoriteButton track={p.track} />
-          <SegmentClock seconds={p.position} />
+          <ClockKey position={p.position} duration={p.duration} />
         </div>
       </div>
       <h1 className="lcd-text truncate" title={p.title}>{p.title}</h1>
