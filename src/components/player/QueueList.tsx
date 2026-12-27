@@ -4,6 +4,8 @@ import { GripVertical, Music, X, Loader2 } from 'lucide-react';
 import { usePlayerStore } from '@/stores/playerStore';
 import { useAudioPlayer } from '@/hooks/useAudioPlayer';
 import { loadNextQueuePage } from '@/services/queue/QueueSourceService';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { resolveSkin, trackNumber } from './skins/skins';
 import { t } from '@/i18n';
 
 interface QueueListProps {
@@ -24,6 +26,7 @@ export function QueueList({ coverArts, active = true }: QueueListProps) {
   const moveInQueue = usePlayerStore((s) => s.moveInQueue);
   const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
   const queueSource = usePlayerStore((s) => s.queueSource);
+  const skin = resolveSkin(useSettingsStore((s) => s.playerSkin));
   const scrollRef = useRef<HTMLDivElement>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
@@ -138,10 +141,10 @@ export function QueueList({ coverArts, active = true }: QueueListProps) {
                     <span className="w-0.5 bg-emerald-400 animate-[eq_0.9s_ease-in-out_0.4s_infinite]" />
                   </span>
                 ) : (
-                  index + 1
+                  trackNumber(skin, index, queue.length)
                 )}
               </span>
-              <div className="w-10 h-10 rounded bg-slate-700/80 flex items-center justify-center shrink-0 overflow-hidden" aria-hidden>
+              <div data-part="queue-cover" className="w-10 h-10 rounded bg-slate-700/80 flex items-center justify-center shrink-0 overflow-hidden" aria-hidden>
                 {coverArts[track.fileId] ? (
                   <img src={coverArts[track.fileId]} alt="" className="w-full h-full object-cover" />
                 ) : (

@@ -34,7 +34,7 @@ export function SkinGrid({ cover }: { cover?: string | null }) {
             onChange={() => setAppearance({ playerSkin: skin.id })}
             className="sr-only"
           />
-          <span className="relative block w-full aspect-square overflow-hidden pointer-events-none">
+          <span data-skin={skin.id} className="relative block w-full aspect-square overflow-hidden pointer-events-none">
             <PlayerSkin skin={skin.id} still cover={cover} title="TFM" artist="" isPlaying={false} position={70} duration={200} />
           </span>
           <span className="text-xs text-center text-slate-200 leading-tight">{t(skin.label)}</span>

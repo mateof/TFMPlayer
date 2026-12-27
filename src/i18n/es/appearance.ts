@@ -11,7 +11,7 @@ const appearance: Record<string, string> = {
   'Reduce motion': 'Reducir animaciones',
   'Turn off animations and transitions': 'Desactiva animaciones y transiciones',
   'Player skin': 'Skin del reproductor',
-  'How the artwork looks in the full player': 'Cómo se ve la carátula en el reproductor completo',
+  'The look of the full player and its queue': 'El aspecto del reproductor completo y de su cola',
   // Skin names (rendered through t(label))
   'Cover art': 'Carátula',
   'Turntable': 'Tocadiscos',

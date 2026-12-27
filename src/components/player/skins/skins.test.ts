@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { missingTranslations } from '@/i18n';
-import { clip, playedRatio, resolveSkin, SKINS, tapeRadius, tonearmAngle } from './skins';
+import { clip, playedRatio, resolveSkin, SKINS, tapeRadius, tonearmAngle, trackNumber } from './skins';
 
 describe('player skins', () => {
   it('has every name translated (t(variable) is invisible to the i18n test)', () => {
@@ -21,6 +21,13 @@ describe('player skins', () => {
     expect(tonearmAngle(1, false)).toBe(36);
     expect(tapeRadius(0, 34, 84)).toBe(34);
     expect(tapeRadius(1, 34, 84)).toBe(84);
+  });
+
+  it('numbers the queue as the medium does', () => {
+    expect([0, 1, 2, 3, 4].map((i) => trackNumber('cassette', i, 5))).toEqual(['A1', 'A2', 'A3', 'B1', 'B2']);
+    expect(trackNumber('turntable', 99, 2000)).toBe('100');
+    expect(trackNumber('cd', 4, 12)).toBe('05');
+    expect(trackNumber('cover', 4, 12)).toBe('5');
   });
 
   it('shortens long titles', () => {

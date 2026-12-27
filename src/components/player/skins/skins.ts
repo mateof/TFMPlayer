@@ -1,4 +1,4 @@
-/** Looks of the artwork in the full player. Labels are i18n keys, translated where rendered. */
+/** Looks of the full player: artwork, controls and queue. Labels are i18n keys, translated where rendered. */
 export const SKINS = [
   { id: 'cover', label: 'Cover art' },
   { id: 'turntable', label: 'Turntable' },
@@ -23,6 +23,24 @@ export const DEFAULT_SKIN: SkinId = 'cover';
 /** A stored id may belong to a skin that no longer exists. */
 export function resolveSkin(id: string | undefined): SkinId {
   return SKINS.find((s) => s.id === id)?.id ?? DEFAULT_SKIN;
+}
+
+/** Skins that let the blurred cover show behind the player; the others have a material of their own. */
+export function showsAmbient(skin: SkinId): boolean {
+  return skin === 'cover' || skin === 'picture' || skin === 'halo';
+}
+
+const TWO_SIDED: SkinId[] = ['turntable', 'sleeve', 'picture', 'cassette'];
+const MAX_TWO_SIDED = 40;
+
+/** Number of a queue row: A1, B1... on records and tapes (not in endless queues), 01 on compact discs. */
+export function trackNumber(skin: SkinId, index: number, total: number): string {
+  if (TWO_SIDED.includes(skin) && total > 1 && total <= MAX_TWO_SIDED) {
+    const sideA = Math.ceil(total / 2);
+    return index < sideA ? `A${index + 1}` : `B${index - sideA + 1}`;
+  }
+  const number = String(index + 1);
+  return skin === 'cd' || skin === 'discman' || skin === 'minidisc' ? number.padStart(2, '0') : number;
 }
 
 /** SVG text has no ellipsis. */

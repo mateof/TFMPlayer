@@ -57,8 +57,8 @@ desde el navegador).
   teclado y teclas multimedia.
 - **Skins del reproductor**: tocadiscos con brazo que avanza con la canción, vinilo con funda,
   vinilo ilustrado, CD, discman, casete, radiocasete, magnetófono de bobinas, MiniDisc, equipo
-  hi-fi con agujas que siguen la música, reproductor de bolsillo, foto instantánea y halo. Se
-  eligen con el botón del disco en el reproductor o en Ajustes → Apariencia.
+  hi-fi con agujas que siguen la música, reproductor de bolsillo, foto instantánea y halo. Cada
+  una viste el reproductor entero: fondo, colores, letra, botones y cola de pistas. Se eligen con el botón del disco en el reproductor o en Ajustes → Apariencia.
 - Ecualizador de 10 bandas, refuerzo de graves, amplitud estéreo y nivelación de volumen.
 - Interfaz en **español** (por defecto) e inglés.
 
