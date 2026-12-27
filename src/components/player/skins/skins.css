@@ -10,7 +10,7 @@
   html:not(.reduce-motion) .skin-spin:not([data-moving='true']),
   html:not(.reduce-motion) .skin-pulse[data-on='false'] { animation-play-state: paused; }
   /* A disc at full speed is a blur; still, the cover is sharp again */
-  html:not(.reduce-motion) .skin-blur[data-on='true'] { opacity: 0.88; }
+  html:not(.reduce-motion) .skin-blur[data-on='true'] { opacity: 0.7; }
   .skin-blur { transition: opacity 0.6s; }
   .skin-blur[data-on='true'] { transition-delay: 0.35s; }
   .skin-arm { transition: transform 0.7s ease-in-out; }

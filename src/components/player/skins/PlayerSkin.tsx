@@ -164,7 +164,7 @@ function MotionBlur({ cover, on }: { cover: string; on: boolean }) {
   return <canvas ref={canvas} width={BLUR_SIZE} height={BLUR_SIZE} data-on={on} className="skin-blur absolute inset-0 w-full h-full" />;
 }
 
-/** A compact disc on its spindle, in a steel rim. Only the print turns: edge, hub and light are still. */
+/** A compact disc on its spindle, in a steel rim. The print and the spindle turn: edge and light are still. */
 export function Disc({ cover, on, played = 0, still = false }: { cover: SkinProps['cover']; on: boolean; played?: number; still?: boolean }) {
   const id = useId();
   // In whole steps, so the speed isn't touched several times per second
@@ -195,10 +195,15 @@ export function Disc({ cover, on, played = 0, still = false }: { cover: SkinProp
         <circle cx={100} cy={100} r={96.3} fill="none" stroke="#0b0c0d" strokeOpacity={0.7} strokeWidth={0.8} />
         <circle cx={100} cy={100} r={30} fill={`url(#${id}hub)`} stroke="#000000" strokeWidth={1} />
         <circle cx={100} cy={100} r={27.5} fill="none" stroke="#ffffff" strokeOpacity={0.1} strokeWidth={0.7} />
-        <circle cx={100} cy={100} r={12} fill={`url(#${id}hub)`} stroke="#000000" strokeWidth={1.4} />
-        <circle cx={100} cy={100} r={2.8} fill={`url(#${id}ball)`} />
-        {[0, 120, 240].map((angle) => <circle key={angle} cx={100} cy={91} r={2.2} fill={`url(#${id}ball)`} transform={`rotate(${angle} 100 100)`} />)}
       </Layer>
+      {/* Turns with the disc: same speed and same motor */}
+      <Spin on={on} seconds={1} rate={rate} ramp={1100}>
+        <Layer size={200}>
+          <circle cx={100} cy={100} r={12} fill={`url(#${id}hub)`} stroke="#000000" strokeWidth={1.4} />
+          <circle cx={100} cy={100} r={2.8} fill={`url(#${id}ball)`} />
+          {[0, 120, 240].map((angle) => <circle key={angle} cx={100} cy={91} r={2.2} fill={`url(#${id}ball)`} transform={`rotate(${angle} 100 100)`} />)}
+        </Layer>
+      </Spin>
     </div>
   );
 }

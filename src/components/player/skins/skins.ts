@@ -81,9 +81,13 @@ export function tonearmAngle(ratio: number, isPlaying: boolean): number {
   return isPlaying || ratio > 0 ? 15 + 21 * ratio : 0;
 }
 
-/** Turns per minute of a CD: fast at the start (inside) and slower outwards, since it is read at a constant 1.25 m/s. */
+/**
+ * Turns per minute of a CD: fast at the start (inside) and slower outwards,
+ * since it is read at a constant speed. Half the real one (1.25 m/s), which
+ * on a screen looks too fast.
+ */
 export function discRpm(played: number): number {
-  return (60 * 1250) / (2 * Math.PI * tapeRadius(played, 25, 58));
+  return (60 * 625) / (2 * Math.PI * tapeRadius(played, 25, 58));
 }
 
 /** Radius of the tape left on a reel: the tape has a fixed area, so it goes with the square root. */
