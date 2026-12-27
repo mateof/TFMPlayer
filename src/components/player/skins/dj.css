@@ -1,0 +1,156 @@
+/* DJ decks. Lights: --pad on the pads, --sk-accent on the jog wheel. */
+[data-skin='pioneer'] {
+  --sk-bg: #17181b; --sk-ink: #f1f3f5; --sk-accent: #38a8ff;
+  --sk-key: #26282d; --sk-key-ink: #f1f3f5;
+  --sk-font: 'Helvetica Neue', 'Segoe UI', Roboto, Arial, sans-serif;
+  --sk-shell: linear-gradient(#26282c, #121316);
+  --dj-jog: #0c0d0f;
+  [data-part='panel'] { --sk-bg: #05070b; }
+}
+[data-skin='denon'] {
+  --sk-bg: #1a1a1d; --sk-ink: #f4f4f5; --sk-accent: #34e07f;
+  --sk-key: #2a2b30; --sk-key-ink: #f4f4f5;
+  --sk-font: 'Roboto Condensed', 'Arial Narrow', 'Segoe UI', sans-serif;
+  --sk-shell: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.02) 0 1px, transparent 1px 3px), linear-gradient(#303136, #18181b);
+  --dj-jog: #202126;
+  [data-part='panel'] { --sk-bg: #08090c; }
+}
+.skin-shell:is([data-skin='pioneer'], [data-skin='denon']) {
+  --sk-radius: 6px;
+  [data-part='panel'] { border: 2px solid #000000; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12); }
+}
+
+.dj-screen {
+  h1 { font-size: 1.05rem; }
+  .face-seek { min-height: 1.5rem; }
+  .face-track { --seek-height: 9px; --seek-radius: 1px; }
+}
+.dj-wave {
+  height: clamp(2rem, 7vh, 3.75rem);
+  margin-top: 0.25rem;
+  background: linear-gradient(transparent 49.5%, rgb(255 255 255 / 0.18) 49.5% 50.5%, transparent 50.5%);
+  border-right: 2px solid #ff3b30;
+  canvas { width: 100%; height: 100%; }
+}
+.dj-mark { position: absolute; bottom: 0; translate: -50%; border: 4px solid transparent; border-top: 7px solid currentColor; border-bottom: 0; }
+
+/* ---- Pads ---- */
+.dj-pads {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr) auto;
+  gap: 0.25rem;
+  > button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    height: 2.75rem;
+    border-radius: 4px;
+    line-height: 1.1;
+    color: #ffffff;
+    /* Dimly lit until it holds a point */
+    background: color-mix(in srgb, var(--pad, #71717a) 30%, #17181b);
+    box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.35), inset 0 0 0 1px color-mix(in srgb, var(--pad, #71717a) 75%, transparent);
+    b { font-size: 0.8rem; }
+    small { font-size: 0.6rem; }
+    &[data-lit='true'] { color: #0a0a0a; background: var(--pad, #ef4444); box-shadow: 0 0 12px var(--pad, #ef4444), inset 0 1px 0 rgb(255 255 255 / 0.5); }
+    &[data-clearing='true'] { outline: 2px dashed #ffffff; }
+    &:active { translate: 0 1px; }
+  }
+}
+[data-skin='denon'] .dj-pads {
+  grid-template-columns: repeat(4, 1fr) auto;
+  gap: 0.375rem;
+  .dj-clear { grid-area: 1 / 5 / 3 / 6; height: auto; }
+}
+.face .dj-small { min-width: 2.25rem; font-size: 0.6rem; font-weight: 700; }
+
+/* ---- Jog wheel ---- */
+.dj-jog {
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  cursor: grab;
+  background: #050506;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.6), 0 0 0 2px #3f4147;
+  > * { pointer-events: none; }
+}
+.dj-ring {
+  position: absolute;
+  inset: 2.5%;
+  border-radius: 50%;
+  opacity: 0.45;
+  border: 5px solid var(--sk-accent);
+  box-shadow: 0 0 22px var(--sk-accent), inset 0 0 16px var(--sk-accent);
+}
+.dj-plate {
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  background: conic-gradient(from 30deg, var(--dj-jog), #4a4c54 12%, var(--dj-jog) 25% 50%, #4a4c54 62%, var(--dj-jog) 75%);
+}
+.dj-jog-screen { position: absolute; inset: 30%; border-radius: 50%; background: #000000; box-shadow: 0 0 0 4px #1b1c20, 0 0 0 5px #55575f; }
+
+/* ---- Tempo and channel ---- */
+.dj-tempo {
+  flex: none;
+  width: 3.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.7rem;
+  color: var(--sk-accent);
+  button { height: 2.25rem; width: 100%; border-radius: 4px; color: #d4d4d8; background: #2b2d33; &[data-lit='true'] { color: #4ade80; } }
+}
+.face .dj-fader {
+  flex: 1;
+  min-height: 0;
+  width: 3rem;
+  writing-mode: vertical-lr;
+  touch-action: none;
+  background: linear-gradient(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.45)) center / 26px 1px no-repeat;
+  &::-webkit-slider-runnable-track { width: 6px; height: 100%; border-radius: 3px; background: #000000; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2); }
+  &::-webkit-slider-thumb { width: 36px; height: 22px; margin: 0 0 0 -15px; border-radius: 3px; background: linear-gradient(#5b5e67 0 44%, #ffffff 44% 56%, #3b3d44 56%); }
+  &::-moz-range-track { width: 6px; height: 100%; background: #000000; }
+  &::-moz-range-thumb { width: 36px; height: 22px; border-radius: 3px; background: #5b5e67; }
+}
+.dj-meter {
+  display: flex;
+  gap: 3px;
+  height: 5.5rem;
+  span { position: relative; width: 9px; background: #000000; border-radius: 1px; }
+  /* 12 segments: green, amber and red */
+  i, span::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, #22c55e 0 66.6%, #f59e0b 66.6% 91.6%, #ef4444 91.6%);
+    mask: repeating-linear-gradient(0deg, #000 0 calc(100% / 12 - 2px), transparent calc(100% / 12 - 2px) calc(100% / 12));
+  }
+  span::before { opacity: 0.2; }
+}
+
+/* ---- CUE and PLAY: lit rings ---- */
+.dj-cue, .dj-play {
+  --light: #22c55e;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--light);
+  background: radial-gradient(#3a3c43, #1c1d21);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--light) 45%, #17181b), 0 3px 6px rgb(0 0 0 / 0.5);
+  svg { width: 1rem; height: 1rem; }
+  &[data-lit='true'] { box-shadow: inset 0 0 0 3px var(--light), 0 0 14px var(--light); }
+  &:active { scale: 0.96; }
+}
+.dj-cue { --light: #fb923c; }
+[data-skin='denon'] :is(.dj-cue, .dj-play) { border-radius: 8px; }
+[data-skin='denon'] .dj-cue { --light: #f8fafc; }

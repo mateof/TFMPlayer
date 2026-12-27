@@ -27,6 +27,16 @@ const appearance: Record<string, string> = {
   'Pocket player': 'Reproductor de bolsillo',
   'Instant photo': 'Foto instantánea',
   'Halo': 'Halo',
+  'DJ deck, Pioneer style': 'Mesa DJ estilo Pioneer',
+  'DJ deck, Denon style': 'Mesa DJ estilo Denon',
+  // DJ decks
+  'Reset tempo': 'Restablecer tempo',
+  'Set hot cue {name} here': 'Guardar aquí el hot cue {name}',
+  'Clear hot cue {name}': 'Borrar el hot cue {name}',
+  'Hot cue {name}: {time}': 'Hot cue {name}: {time}',
+  'Clear a hot cue': 'Borrar un hot cue',
+  'Back to the cue point ({time})': 'Volver al punto CUE ({time})',
+  'Set the cue point here': 'Fijar aquí el punto CUE',
   // Theme names (rendered through t(label), invisible to the i18n test)
   'Emerald': 'Esmeralda',
   'Ocean': 'Océano',

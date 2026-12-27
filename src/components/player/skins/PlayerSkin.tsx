@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useId, useRef, type CSSProperties, type ReactNode } from 'react';
 import { Music } from 'lucide-react';
-import { audioPlayer } from '@/services/audio/AudioPlayerService';
 import { formatDuration } from '@/utils/format';
 import { t } from '@/i18n';
 import { clip, playedRatio, tapeRadius, tonearmAngle, type SkinId } from './skins';
+import { LOW_HIGH, useLevels } from './useLevels';
 import './skins.css';
 import './skin-themes.css';
 
@@ -96,7 +96,7 @@ export function Record({ cover, on, picture = false }: { cover: SkinProps['cover
 export function Disc({ cover, on }: { cover: SkinProps['cover']; on: boolean }) {
   return (
     <div className="skin-disc-hole absolute inset-0 rounded-full">
-      <Spin on={on} seconds={1.6}>
+      <Spin on={on} seconds={0.4}>
         <Layer size={200}>
           <circle cx={100} cy={100} r={99} fill="#cfd4dc" />
           <CoverShape cover={cover} x={4} y={4} width={192} shape={<circle cx={100} cy={100} r={96} />} />
@@ -326,39 +326,11 @@ function useNeedles(active: boolean) {
   const low = useRef<HTMLDivElement>(null);
   const high = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const needles = [low.current, high.current];
-    const place = (levels: number[]) => needles.forEach((el, i) => {
+  useLevels(active, LOW_HIGH, 90, (levels) => {
+    [low.current, high.current].forEach((el, i) => {
       if (el) el.style.transform = `rotate(${NEEDLE_REST + levels[i] * 96}deg)`;
     });
-    const still = document.documentElement.classList.contains('reduce-motion')
-      || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const analyser = active && !still ? audioPlayer.initVisualizer() : null;
-    if (!analyser) {
-      place([0, 0]);
-      return;
-    }
-    const data = new Uint8Array(analyser.frequencyBinCount);
-    const binWidth = analyser.context.sampleRate / analyser.fftSize;
-    const ranges = [[40, 250], [250, 6000]].map((edges) => edges.map((hz) => Math.round(hz / binWidth)));
-    const levels = [0, 0];
-    let last = performance.now();
-    let raf = requestAnimationFrame(function draw(now) {
-      analyser.getByteFrequencyData(data);
-      // Inertia of a real needle, the same at 60 and at 120 Hz
-      const ease = 1 - Math.exp(-(now - last) / 90);
-      last = now;
-      ranges.forEach(([from, to], i) => {
-        let sum = 0;
-        for (let bin = from; bin < to; bin++) sum += data[bin];
-        levels[i] += (Math.min(1, (sum / (to - from) / 255) * 1.15) - levels[i]) * ease;
-      });
-      place(levels);
-      raf = requestAnimationFrame(draw);
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [active]);
-
+  });
   return { low, high };
 }
 
@@ -495,6 +467,31 @@ function Halo({ cover, isPlaying, position, duration }: SkinProps) {
   );
 }
 
+/** Miniature of the DJ decks. */
+function DjDeck({ cover, accent, square = false }: { cover: SkinProps['cover']; accent: string; square?: boolean }) {
+  const pads = ['#22c55e', '#f97316', '#3b82f6', '#eab308'];
+  return (
+    <Layer className="drop-shadow-2xl">
+      <rect x={50} y={2} width={300} height={396} rx={16} fill="#1f2024" />
+      <rect x={70} y={18} width={260} height={92} rx={5} fill="#05070b" />
+      {Array.from({ length: 24 }, (_, i) => {
+        const h = 12 + 50 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.6));
+        return <rect key={i} x={80 + i * 10} y={64 - h / 2} width={6} height={h} fill={i % 4 ? accent : '#ffffff'} />;
+      })}
+      {pads.map((c, i) => <rect key={c} x={70 + i * 67} y={122} width={59} height={20} rx={3} fill={c} />)}
+      <circle cx={188} cy={248} r={96} fill="#050506" />
+      <circle cx={188} cy={248} r={89} fill="none" stroke={accent} strokeWidth={6} />
+      <circle cx={188} cy={248} r={80} fill="#33353b" />
+      <CoverShape cover={cover} x={146} y={206} width={84} shape={<circle cx={188} cy={248} r={42} />} />
+      <rect x={308} y={160} width={8} height={170} rx={4} fill="#000000" />
+      <rect x={298} y={232} width={28} height={18} rx={3} fill="#9ca3af" />
+      {['#fb923c', '#22c55e'].map((c, i) => (
+        <rect key={c} x={72 + i * 44} y={350} width={34} height={34} rx={square ? 5 : 17} fill="#1c1d21" stroke={c} strokeWidth={4} />
+      ))}
+    </Layer>
+  );
+}
+
 function PlainCover({ cover }: SkinProps) {
   return (
     <div className="absolute inset-0 rounded-2xl overflow-hidden bg-slate-700 shadow-2xl flex items-center justify-center">
@@ -519,7 +516,9 @@ const RENDERERS: Record<SkinId, (props: SkinProps) => ReactNode> = {
   hifi: HiFi,
   pocket: Pocket,
   polaroid: Polaroid,
-  halo: Halo
+  halo: Halo,
+  pioneer: ({ cover }) => <DjDeck cover={cover} accent="#38a8ff" />,
+  denon: ({ cover }) => <DjDeck cover={cover} accent="#34e07f" square />
 };
 
 /** Artwork of the full player drawn as the chosen skin. Fills its (square) parent. */

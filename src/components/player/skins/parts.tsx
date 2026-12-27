@@ -4,7 +4,8 @@ import { formatDuration } from '@/utils/format';
 import { t } from '@/i18n';
 import type { Track } from '@/types/models';
 import { FavoriteButton } from '../FavoriteButton';
-import { angleAt, playedRatio, ringValue, turnBy } from './skins';
+import { angleAt, playedRatio, ringValue } from './skins';
+import { useTurn } from './useTurn';
 
 /** Everything a device needs to show and drive the player. */
 export interface FaceProps {
@@ -30,6 +31,7 @@ export interface FaceProps {
     onPointerDown: () => void;
     onTouchStart: () => void;
   };
+  seek: (seconds: number) => void;
   volume: number;
   setVolume: (volume: number) => void;
   toggleMute: () => void;
@@ -240,44 +242,17 @@ export function VolumeFader({ p }: P) {
   );
 }
 
-/** Turning a wheel or a knob with the finger changes the volume. A tap still reaches the buttons on it. */
-function useTurn(volume: number, setVolume: (volume: number) => void) {
-  const drag = useRef<{ angle: number; volume: number; moved: number } | null>(null);
-  const turned = useRef(false);
-  const end = () => { drag.current = null; };
-  return {
-    'data-no-dismiss': true,
-    onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
-      turned.current = false;
-      drag.current = { angle: angleAt(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()), volume, moved: 0 };
-    },
-    onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
-      const d = drag.current;
-      if (!d) return;
-      const angle = angleAt(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
-      const step = turnBy(d.angle, angle);
-      d.angle = angle;
-      d.moved += step;
-      if (!turned.current) {
-        if (Math.abs(d.moved) < 12) return;
-        turned.current = true;
-        e.currentTarget.setPointerCapture(e.pointerId);
-      }
-      d.volume = Math.min(1, Math.max(0, d.volume + step / 270));
-      setVolume(d.volume);
-    },
-    onPointerUp: end,
-    onPointerCancel: end,
-    onPointerLeave: () => { if (!turned.current) end(); },
-    onClickCapture: (e: React.MouseEvent) => {
-      if (turned.current) e.stopPropagation();
-      turned.current = false;
-    }
-  };
+function useVolumeTurn(p: FaceProps) {
+  const volume = useRef(0);
+  return useTurn((degrees, first) => {
+    if (first) volume.current = p.volume;
+    volume.current = Math.min(1, Math.max(0, volume.current + degrees / 270));
+    p.setVolume(volume.current);
+  });
 }
 
 export function Knob({ p }: P) {
-  const turn = useTurn(p.volume, p.setVolume);
+  const turn = useVolumeTurn(p);
   const onKeyDown = (e: KeyboardEvent) => {
     const step = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.key];
     if (!step) return;
@@ -302,7 +277,7 @@ export function Knob({ p }: P) {
 
 /** Click wheel of the pocket player: its four keys, and turning it for the volume. */
 export function Wheel({ p }: P) {
-  const turn = useTurn(p.volume, p.setVolume);
+  const turn = useVolumeTurn(p);
   return (
     <div {...turn} className="pocket-wheel touch-none">
       <Key label={t('Queue')} onClick={p.showQueue} className="top-0 inset-x-1/4 wheel-end text-base font-bold tracking-wider">MENU</Key>
