@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Moon } from 'lucide-react';
 import { audioPlayer } from '@/services/audio/AudioPlayerService';
 import { usePlayerStore } from '@/stores/playerStore';
@@ -6,6 +6,8 @@ import { audiobookPlayback } from '@/services/audiobooks/AudiobookPlayback';
 import { t } from '@/i18n';
 
 const MINUTE_OPTIONS = [15, 30, 45, 60, 90];
+// Room left between the menu and the side of the screen
+const EDGE = 8;
 
 function useRemaining(endsAt: number | null): string | null {
   const [now, setNow] = useState(() => Date.now());
@@ -32,6 +34,7 @@ export function SleepTimerButton({ size = 'md', placement = 'down' }: { size?: '
   const remaining = useRemaining(endsAt);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const active = !!endsAt || atEndOfTrack || atChapterEnd;
 
   useEffect(() => {
@@ -51,6 +54,14 @@ export function SleepTimerButton({ size = 'md', placement = 'down' }: { size?: '
       document.removeEventListener('pointerdown', onDown);
       window.removeEventListener('keydown', onKey, true);
     };
+  }, [open]);
+
+  // It opens to the left of the button, which may be too close to that side
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!open || !menu) return;
+    const hidden = EDGE - menu.getBoundingClientRect().left;
+    if (hidden > 0) menu.style.right = `${-hidden}px`;
   }, [open]);
 
   const choose = (value: number | 'track' | 'chapter' | 'off') => {
@@ -86,7 +97,7 @@ export function SleepTimerButton({ size = 'md', placement = 'down' }: { size?: '
         {active && <span className="text-xs tabular-nums">{remaining ?? t('End')}</span>}
       </button>
       {open && (
-        <div role="menu" className={`absolute right-0 ${placement === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'} z-[80] w-48 py-1 rounded-xl bg-slate-800 border border-slate-700 shadow-2xl`}>
+        <div ref={menuRef} role="menu" className={`absolute right-0 ${placement === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'} z-[80] w-48 py-1 rounded-xl bg-slate-800 border border-slate-700 shadow-2xl`}>
           <p className="px-4 py-2 text-xs uppercase tracking-wide text-slate-500">{t('Stop playing in')}</p>
           {MINUTE_OPTIONS.map((m) => item(t('{count} minutes', { count: m }), m, false))}
           {inBook

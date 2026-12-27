@@ -159,7 +159,8 @@
   html:not(.reduce-motion) .lcd-disc[data-on='true'] path { animation: lcd-sector 0.8s linear infinite; }
 }
 [data-skin='discman'] .face {
-  .face-bar button {
+  /* Not the options of a menu opened from the bar */
+  .face-bar button:not([role]) {
     width: 2.4rem;
     height: 2.4rem;
     min-width: 0;
@@ -172,7 +173,7 @@
     &:not(.text-emerald-400) { color: #f1f2f4; }
   }
   /* A running timer shows its time */
-  .face-bar button:has(span) { width: auto; min-width: 2.4rem; padding-inline: 0.5rem; display: flex; }
+  .face-bar button:not([role]):has(span) { width: auto; min-width: 2.4rem; padding-inline: 0.5rem; display: flex; }
   .face-row { justify-content: space-between; }
   .face-row .face-key {
     flex: 0 1 auto;
