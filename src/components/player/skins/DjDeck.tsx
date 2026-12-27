@@ -1,12 +1,13 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from 'react';
 import { Pause, Play } from 'lucide-react';
+import { scratchEngine } from '@/services/audio/ScratchEngine';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { cuesOf, useCueStore } from '@/stores/cueStore';
 import { formatDuration } from '@/utils/format';
 import { t } from '@/i18n';
 import { CoverShape, Layer, Spin } from './PlayerSkin';
 import { Info, Knob, Modes, NextKey, PreviousKey, SeekBar, Stage, Times, type FaceProps } from './parts';
-import { playedRatio, tempoLabel } from './skins';
+import { angleAt, playedRatio, tempoLabel, turnBy } from './skins';
 import { useTurn } from './useTurn';
 import { LOW_MID_HIGH, useLevels } from './useLevels';
 import './dj.css';
@@ -14,8 +15,12 @@ import './dj.css';
 export type DjModel = 'pioneer' | 'denon';
 type P = { p: FaceProps };
 
-/** Seconds of music in one turn of the jog wheel. */
+/** Seconds of music in one turn of the edge of the jog wheel, for searching. */
 const JOG_SECONDS = 15;
+/** ...and in one turn of the platter: a record at 33 turns per minute. */
+const PLATTER_SECONDS = 1.8;
+/** Resting the finger this long stops the platter; a shorter touch is a tap. */
+const HOLD_MS = 120;
 const PAD_COLOURS = ['#22c55e', '#f97316', '#3b82f6', '#eab308', '#ec4899', '#06b6d4', '#a855f7', '#ef4444'];
 const WAVE = { width: 640, height: 112, step: 4 };
 const WAVE_COLOURS: Record<DjModel, string[]> = {
@@ -70,12 +75,91 @@ function LedMeter({ active }: { active: boolean }) {
   );
 }
 
-/** Turn it to move through the song; it lands where it is released. */
+/** The hand on the platter. `turned` gets the degrees it moves. */
+function useScratch(p: FaceProps, turned: (degrees: number) => void) {
+  const [held, setHeld] = useState(false);
+  const hand = useRef<{ angle: number; degrees: number; moved: number; holding: boolean; timer: number } | null>(null);
+  const wasHeld = useRef(false);
+
+  useEffect(() => {
+    void scratchEngine.attach();
+    // The system may take the finger away (notifications, screen off)
+    const stop = () => { if (document.hidden) scratchEngine.release(); };
+    document.addEventListener('visibilitychange', stop);
+    return () => {
+      document.removeEventListener('visibilitychange', stop);
+      clearTimeout(hand.current?.timer);
+      scratchEngine.detach();
+    };
+  }, []);
+  useEffect(() => scratchEngine.setPlaying(p.isPlaying), [p.isPlaying]);
+
+  const angleOf = (e: PointerEvent<HTMLDivElement>) => angleAt(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+  const end = () => {
+    const h = hand.current;
+    hand.current = null;
+    if (!h) return;
+    clearTimeout(h.timer);
+    if (!h.holding) return;
+    scratchEngine.release();
+    setHeld(false);
+    // Playing, the song goes on where it would be; paused, it stays where the platter was left
+    if (!p.isPlaying && h.degrees !== 0) p.seek(Math.min(p.duration, Math.max(0, p.position + (h.degrees / 360) * PLATTER_SECONDS)));
+  };
+  return {
+    held,
+    handlers: {
+      onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
+        wasHeld.current = false;
+        const el = e.currentTarget;
+        const h = { angle: angleOf(e), degrees: 0, moved: 0, holding: false, timer: 0 };
+        const hold = () => {
+          if (hand.current !== h || h.holding || !scratchEngine.hold()) return;
+          h.holding = wasHeld.current = true;
+          el.setPointerCapture(e.pointerId);
+          setHeld(true);
+        };
+        h.timer = window.setTimeout(hold, HOLD_MS);
+        hand.current = h;
+      },
+      onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
+        const h = hand.current;
+        if (!h) return;
+        const angle = angleOf(e);
+        const step = turnBy(h.angle, angle);
+        h.angle = angle;
+        h.moved += step;
+        if (!h.holding) {
+          if (Math.abs(h.moved) < 4 || !scratchEngine.hold()) return;
+          clearTimeout(h.timer);
+          h.holding = wasHeld.current = true;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setHeld(true);
+        }
+        // Holding it, only the edge of the wheel searches
+        e.stopPropagation();
+        h.degrees += step;
+        turned(step);
+        scratchEngine.move((h.degrees / 360) * PLATTER_SECONDS);
+      },
+      onPointerUp: end,
+      onPointerCancel: end,
+      onClick: (e: React.MouseEvent) => { if (wasHeld.current) e.stopPropagation(); }
+    }
+  };
+}
+
+/** The platter scratches; the lit edge moves through the song. */
 function Jog({ p, model }: P & { model: DjModel }) {
   const glow = useRef<HTMLDivElement>(null);
   const plate = useRef<HTMLDivElement>(null);
   const target = useRef(0);
   const angle = useRef(0);
+  const rotate = (degrees: number) => {
+    angle.current += degrees;
+    if (plate.current) plate.current.style.transform = `rotate(${angle.current}deg)`;
+  };
+  const scratch = useScratch(p, rotate);
   useLevels(p.isPlaying, LOW_MID_HIGH, 110, ([low]) => {
     if (glow.current) glow.current.style.opacity = String(p.isPlaying ? 0.45 + 0.55 * low : 0.3);
   });
@@ -86,15 +170,14 @@ function Jog({ p, model }: P & { model: DjModel }) {
       p.seekInput.onPointerDown();
     }
     target.current = Math.min(p.duration, Math.max(0, target.current + (step / 360) * JOG_SECONDS));
-    angle.current += step;
-    if (plate.current) plate.current.style.transform = `rotate(${angle.current}deg)`;
+    rotate(step);
     p.seekInput.onChange({ target: { value: String(target.current) } } as ChangeEvent<HTMLInputElement>);
   });
   return (
     <div {...turn} onTouchStart={(e) => e.stopPropagation()} className="dj-jog touch-none">
       <div ref={glow} className="dj-ring" />
       <div ref={plate} className="dj-plate">
-        <Spin on={p.isPlaying} seconds={1.8}>
+        <Spin on={p.isPlaying && !scratch.held} seconds={1.8} ramp={scratch.held ? 60 : 500}>
           <Layer size={200}>
             {/* Dimples to put the finger in */}
             {Array.from({ length: model === 'pioneer' ? 20 : 12 }, (_, i) => (
@@ -117,6 +200,8 @@ function Jog({ p, model }: P & { model: DjModel }) {
           </Layer>
         </div>
       )}
+      {/* Still, over the turning plate: its angles don't depend on the plate's */}
+      <div {...scratch.handlers} className="dj-touch touch-none" />
     </div>
   );
 }

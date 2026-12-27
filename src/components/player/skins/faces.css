@@ -119,9 +119,97 @@
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
 }
 
-/* ---- Discman ---- */
-.discman-lid { background: #1f2430; box-shadow: 0 0 0 5px #8b94a3, 0 0 0 9px #dfe4ea, 0 14px 30px rgb(0 0 0 / 0.35); transform: scale(0.95); }
-[data-skin='discman'] .face-track { --seek-height: 12px; --seek-radius: 0; }
+/* ---- Discman: black plastic, printed labels and a liquid crystal display ---- */
+.discman-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  color: #9298a3;
+  b { display: block; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #101b2c; box-shadow: 0 0 0 1px #000000; }
+  i { display: block; height: 100%; border-radius: 50%; background: radial-gradient(#ffffff, #5fb0ff 45%, #1d6fe0); box-shadow: 0 0 10px 2px #3b8dff; }
+}
+.lcd {
+  position: relative;
+  flex: none;
+  padding: 0.5rem 0.875rem 0.375rem;
+  line-height: 1.1;
+  .lcd-small { font-size: 0.85rem; min-height: 1.1rem; white-space: pre; svg { width: 0.7rem; height: 0.7rem; margin-right: -0.25rem; } }
+  .lcd-off { opacity: 0.1; }
+  .lcd-text { font-size: 1.35rem; text-transform: uppercase; font-weight: 400; }
+  .lcd-clock { height: 2.6rem; margin-left: auto; fill: currentColor; transform: skewX(-4deg); }
+  .lcd-disc { width: 2.4rem; height: 2.4rem; flex: none; fill: currentColor; }
+  .face-seek { min-height: 1.5rem; }
+  .face-track {
+    --seek-height: 0.7rem;
+    --seek-radius: 0;
+    background: color-mix(in srgb, var(--sk-ink) 13%, transparent);
+    /* Blocks */
+    mask: repeating-linear-gradient(90deg, #000 0 calc(2.5% - 2px), transparent calc(2.5% - 2px) 2.5%);
+  }
+  .face-loaded { background: color-mix(in srgb, var(--sk-ink) 12%, transparent); }
+  input::-webkit-slider-thumb { opacity: 0; }
+  input::-moz-range-thumb { opacity: 0; }
+}
+@keyframes lcd-sector { 0%, 12% { opacity: 0.15; } 13%, 100% { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .lcd-disc[data-on='true'] path { animation: lcd-sector 0.8s linear infinite; }
+}
+[data-skin='discman'] .face {
+  .face-bar button {
+    width: 2.4rem;
+    height: 2.4rem;
+    min-width: 0;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: linear-gradient(#54565c, #2a2b2f);
+    box-shadow: 0 0 0 2px #0d0d0f, inset 0 1px 0 rgb(255 255 255 / 0.25);
+    &:not(.text-emerald-400) { color: #f1f2f4; }
+  }
+  /* A running timer shows its time */
+  .face-bar button:has(span) { width: auto; min-width: 2.4rem; padding-inline: 0.5rem; display: flex; }
+  .face-row { justify-content: space-between; }
+  .face-row .face-key {
+    flex: 0 1 auto;
+    width: 3rem;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: linear-gradient(#5a5c63, #2b2c30);
+    box-shadow: 0 0 0 2px #0d0d0f, 0 4px 8px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.28);
+    &.text-emerald-400 { box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px var(--sk-accent), inset 0 0 0 1px var(--sk-accent); }
+    &:active { translate: 0 1px; filter: brightness(0.85); }
+  }
+  .face-row .face-play {
+    width: 4.5rem;
+    height: 4.5rem;
+    border-radius: 50%;
+    background: linear-gradient(#f3f3f5, #b9bbc1);
+    color: #2a2b2f;
+    box-shadow: 0 0 0 2px #0d0d0f, 0 5px 10px rgb(0 0 0 / 0.5), inset 0 2px 1px #ffffff;
+    &[data-on='true'] { translate: none; }
+    &:active { filter: brightness(0.9); }
+  }
+}
+/* Fader with a ribbed cap in a groove */
+.face .discman-volume input[type='range'] {
+  &::-webkit-slider-runnable-track { height: 0.6rem; border-radius: 99px; background: #0c0c0e; box-shadow: inset 0 1px 3px #000000, 0 1px 0 rgb(255 255 255 / 0.18); }
+  &::-webkit-slider-thumb {
+    width: 2rem;
+    height: 1.5rem;
+    margin-top: -0.45rem;
+    border-radius: 5px;
+    background: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 1px, transparent 1px 4px), linear-gradient(#6a6c73, #2f3035);
+    box-shadow: 0 3px 6px rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.3);
+  }
+  &::-moz-range-track { height: 0.6rem; border-radius: 99px; background: #0c0c0e; }
+  &::-moz-range-thumb { width: 2rem; height: 1.5rem; border-radius: 5px; background: #4b4d53; }
+}
 
 /* ---- Cassette deck: the window where the tape turns ---- */
 .deck-window {

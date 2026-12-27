@@ -17,6 +17,8 @@ export interface FaceProps {
   place: string;
   /** Technical data under the title (desktop). */
   chips: string[];
+  /** Format and sample rate, once known. */
+  tech: string[];
   index: number;
   total: number;
   isPlaying: boolean;

@@ -516,6 +516,7 @@ export function PlayerOverlay() {
       artist={currentTrack.artist || t('Unknown artist')}
       place={(currentTrack.isLocalFile ? t('Local files') : currentTrack.channelName) ?? ''}
       chips={chips}
+      tech={[metadata?.format?.toUpperCase(), metadata?.sampleRate ? `${metadata.sampleRate / 1000} kHz` : null].filter(Boolean) as string[]}
       index={currentIndex}
       total={queue.length}
       isPlaying={isPlaying}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { missingTranslations } from '@/i18n';
-import { clip, playedRatio, resolveSkin, SKINS, tapeRadius, tonearmAngle, trackNumber, angleAt, ringValue, tempoLabel, turnBy } from './skins';
+import { clip, discRpm, playedRatio, resolveSkin, SKINS, tapeRadius, tonearmAngle, trackNumber, angleAt, ringValue, secondsAhead, segmentsOf, tempoLabel, turnBy } from './skins';
 
 describe('player skins', () => {
   it('has every name translated (t(variable) is invisible to the i18n test)', () => {
@@ -47,6 +47,22 @@ describe('player skins', () => {
 
   it('shows the tempo as a change', () => {
     expect([1, 1.06, 0.92].map(tempoLabel)).toEqual(['0%', '+6%', '−8%']);
+  });
+
+  it('turns compact discs as fast as the real ones', () => {
+    expect(Math.round(discRpm(0))).toBe(477);
+    expect(Math.round(discRpm(1))).toBe(206);
+  });
+
+  it('lights the bars of a digit', () => {
+    expect(segmentsOf('8').every(Boolean)).toBe(true);
+    expect(segmentsOf('1').filter(Boolean)).toHaveLength(2);
+    expect(segmentsOf(' ').some(Boolean)).toBe(false);
+  });
+
+  it('counts what is loaded ahead', () => {
+    expect(secondsAhead([{ start: 0, end: 20 }, { start: 60, end: 100 }], 70)).toBe(30);
+    expect(secondsAhead([{ start: 0, end: 20 }], 40)).toBe(0);
   });
 
   it('shortens long titles', () => {

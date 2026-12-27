@@ -6,10 +6,18 @@
 @media (prefers-reduced-motion: no-preference) {
   html:not(.reduce-motion) .skin-spin { animation: skin-spin 2s linear infinite; }
   html:not(.reduce-motion) .skin-pulse { animation: skin-pulse 0.6s ease-in-out infinite; }
-  html:not(.reduce-motion) :is(.skin-spin, .skin-pulse)[data-on='false'] { animation-play-state: paused; }
+  /* Spin sets data-moving, since it goes on for a moment after a pause */
+  html:not(.reduce-motion) .skin-spin:not([data-moving='true']),
+  html:not(.reduce-motion) .skin-pulse[data-on='false'] { animation-play-state: paused; }
+  /* A disc at full speed is a blur; still, the cover is sharp again */
+  html:not(.reduce-motion) .skin-blur[data-on='true'] { opacity: 0.88; }
+  .skin-blur { transition: opacity 0.6s; }
+  .skin-blur[data-on='true'] { transition-delay: 0.35s; }
   .skin-arm { transition: transform 0.7s ease-in-out; }
   .skin-slide { transition: left 0.6s ease-out; }
 }
+
+.skin-blur { opacity: 0; }
 
 /* Reflections: fixed light over the turning disc */
 .skin-vinyl-shine {
@@ -18,8 +26,10 @@
 .skin-cd-shine {
   background: conic-gradient(from 10deg, transparent 0 6%, #f0abfc 10%, #67e8f9 14%, #fde68a 18%, transparent 23% 54%, #86efac 59%, #93c5fd 63%, #f9a8d4 67%, transparent 72%);
   mix-blend-mode: screen;
-  opacity: 0.45;
+  opacity: 0.22;
 }
-.skin-disc-hole {
-  mask-image: radial-gradient(circle closest-side, transparent 14%, #000 14.6%);
+.disc-shadow { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6), 0 8px 24px rgb(0 0 0 / 0.4); }
+.disc-hologram {
+  background: conic-gradient(from 20deg, #b9a7d6, #8fa3cf 12%, #a9c4c4 22%, #8d8f86 33%, #c7a9b9 46%, #b7a3dc 58%, #93b5d8 68%, #9aa894 80%, #cdb0c6 91%, #b9a7d6);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);
 }
