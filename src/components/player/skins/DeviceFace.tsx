@@ -3,6 +3,7 @@ import { Music } from 'lucide-react';
 import { t } from '@/i18n';
 import { BigReel, Box, Cassette, CoverShape, Disc, Layer, Meters, Record, Speaker, Spin, Turntable } from './PlayerSkin';
 import { Info, Knob, Modes, NextKey, PlayKey, PreviousKey, SeekBar, SeekRing, Stage, Times, Transport, VolumeBar, VolumeFader, Wheel, type FaceProps } from './parts';
+import { DjFace } from './DjDeck';
 import { playedRatio, type SkinId } from './skins';
 import './faces.css';
 
@@ -246,7 +247,9 @@ const FACES: Record<DeviceId, (props: P) => ReactNode> = {
         <Layer size={200}><CoverShape cover={p.cover} x={0} y={0} width={200} shape={<circle cx={100} cy={100} r={100} />} /></Layer>
       </Spin>
     </DiscFace>
-  )
+  ),
+  pioneer: ({ p }) => <DjFace p={p} model="pioneer" />,
+  denon: ({ p }) => <DjFace p={p} model="denon" />
 };
 
 /** The full player as the chosen device. Fills its parent. */

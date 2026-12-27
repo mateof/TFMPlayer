@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { missingTranslations } from '@/i18n';
-import { clip, playedRatio, resolveSkin, SKINS, tapeRadius, tonearmAngle, trackNumber, angleAt, ringValue, turnBy } from './skins';
+import { clip, playedRatio, resolveSkin, SKINS, tapeRadius, tonearmAngle, trackNumber, angleAt, ringValue, tempoLabel, turnBy } from './skins';
 
 describe('player skins', () => {
   it('has every name translated (t(variable) is invisible to the i18n test)', () => {
@@ -43,6 +43,10 @@ describe('player skins', () => {
     expect(ringValue(90, null)).toBe(0.25);
     expect(ringValue(5, 0.98)).toBe(1);
     expect(ringValue(355, 0.02)).toBe(0);
+  });
+
+  it('shows the tempo as a change', () => {
+    expect([1, 1.06, 0.92].map(tempoLabel)).toEqual(['0%', '+6%', '−8%']);
   });
 
   it('shortens long titles', () => {

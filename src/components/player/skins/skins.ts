@@ -13,7 +13,9 @@ export const SKINS = [
   { id: 'hifi', label: 'Hi-fi with needles' },
   { id: 'pocket', label: 'Pocket player' },
   { id: 'polaroid', label: 'Instant photo' },
-  { id: 'halo', label: 'Halo' }
+  { id: 'halo', label: 'Halo' },
+  { id: 'pioneer', label: 'DJ deck, Pioneer style' },
+  { id: 'denon', label: 'DJ deck, Denon style' }
 ] as const;
 
 export type SkinId = (typeof SKINS)[number]['id'];
@@ -41,6 +43,12 @@ export function trackNumber(skin: SkinId, index: number, total: number): string 
   }
   const number = String(index + 1);
   return skin === 'cd' || skin === 'discman' || skin === 'minidisc' ? number.padStart(2, '0') : number;
+}
+
+/** Playback speed as the display of a DJ deck shows it. */
+export function tempoLabel(rate: number): string {
+  const percent = Math.round((rate - 1) * 100);
+  return `${percent > 0 ? '+' : percent < 0 ? '−' : ''}${Math.abs(percent)}%`;
 }
 
 /** SVG text has no ellipsis. */

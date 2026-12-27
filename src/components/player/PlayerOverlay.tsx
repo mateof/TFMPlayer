@@ -524,6 +524,7 @@ export function PlayerOverlay() {
       duration={duration}
       ranges={getPreloadedRanges(bufferedRanges, cachedPercent, duration)}
       seekInput={seekBar.inputProps}
+      seek={seek}
       volume={volume}
       setVolume={setVolume}
       toggleMute={toggleMute}
