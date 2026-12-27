@@ -1,0 +1,25 @@
+/* Player skins. Only transforms are animated, so they stay on the compositor.
+   Pausing the music freezes them where they are. */
+@keyframes skin-spin { to { transform: rotate(360deg); } }
+@keyframes skin-pulse { 50% { transform: scale(1.05); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .skin-spin { animation: skin-spin 2s linear infinite; }
+  html:not(.reduce-motion) .skin-pulse { animation: skin-pulse 0.6s ease-in-out infinite; }
+  html:not(.reduce-motion) :is(.skin-spin, .skin-pulse)[data-on='false'] { animation-play-state: paused; }
+  .skin-arm { transition: transform 0.7s ease-in-out; }
+  .skin-slide { transition: left 0.6s ease-out; }
+}
+
+/* Reflections: fixed light over the turning disc */
+.skin-vinyl-shine {
+  background: conic-gradient(from 20deg, transparent 0 8%, rgb(255 255 255 / 0.16) 13%, transparent 19% 58%, rgb(255 255 255 / 0.16) 63%, transparent 69%);
+}
+.skin-cd-shine {
+  background: conic-gradient(from 10deg, transparent 0 6%, #f0abfc 10%, #67e8f9 14%, #fde68a 18%, transparent 23% 54%, #86efac 59%, #93c5fd 63%, #f9a8d4 67%, transparent 72%);
+  mix-blend-mode: screen;
+  opacity: 0.45;
+}
+.skin-disc-hole {
+  mask-image: radial-gradient(circle closest-side, transparent 14%, #000 14.6%);
+}

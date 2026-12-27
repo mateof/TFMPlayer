@@ -19,7 +19,8 @@ import {
   RotateCw,
   Info,
   AudioLines,
-  Minimize2
+  Minimize2,
+  Disc3
 } from 'lucide-react';
 import { useAudioPlayer } from '@/hooks/useAudioPlayer';
 import { formatDuration, formatFileSize } from '@/utils/format';
@@ -33,6 +34,9 @@ import { audioMetadataService, type AudioMetadata } from '@/services/audio/Audio
 import { audioPlayer } from '@/services/audio/AudioPlayerService';
 import { cacheService } from '@/services/cache/CacheService';
 import { AudioEqualizer } from './AudioEqualizer';
+import { PlayerSkin } from './skins/PlayerSkin';
+import { SkinPickerDialog } from './skins/SkinPicker';
+import { resolveSkin } from './skins/skins';
 import { QueueList } from './QueueList';
 import { SleepTimerButton } from './SleepTimerButton';
 import { useAudiobookSession } from '@/services/audiobooks/AudiobookPlayback';
@@ -126,6 +130,8 @@ export function PlayerOverlay() {
   const skipForwardSeconds = useSettingsStore((s) => s.skipForwardSeconds);
   const [showQueue, setShowQueue] = useState(false);
   const [showPlaylistPicker, setShowPlaylistPicker] = useState(false);
+  const [showSkinPicker, setShowSkinPicker] = useState(false);
+  const skin = resolveSkin(useSettingsStore((s) => s.playerSkin));
   // Start flipped to the equalizer when the user left it open last time
   const [isFlipped, setIsFlipped] = useState(() => usePlayerStore.getState().showEqualizer);
   const [metadata, setMetadata] = useState<AudioMetadata | null>(null);
@@ -408,8 +414,21 @@ export function PlayerOverlay() {
     return {};
   };
 
+  const cover = metadata?.coverArt ?? storedCover;
+  const artwork = (
+    <PlayerSkin
+      skin={skin}
+      cover={cover}
+      title={currentTrack.title || currentTrack.fileName}
+      artist={currentTrack.artist || t('Unknown artist')}
+      isPlaying={isPlaying}
+      position={position}
+      duration={duration}
+    />
+  );
+  const skinPicker = showSkinPicker && <SkinPickerDialog cover={cover} onClose={() => setShowSkinPicker(false)} />;
+
   if (isDesktop) {
-    const cover = metadata?.coverArt ?? storedCover;
     // The tags describe the whole file: a cue sheet track keeps the sheet's names
     const tags = currentTrack.clip ? null : metadata;
     const techChips = [
@@ -458,6 +477,14 @@ export function PlayerOverlay() {
           <PlaybackRateButton size="lg" />
           <SleepTimerButton size="lg" />
           <button
+            onClick={() => setShowSkinPicker(true)}
+            className="p-2 rounded-full text-slate-300 hover:text-white hover:bg-white/10"
+            aria-label={t('Player skin')}
+            title={t('Player skin')}
+          >
+            <Disc3 className="w-5 h-5" aria-hidden />
+          </button>
+          <button
             onClick={() => setShowPlaylistPicker(true)}
             className="p-2 rounded-full text-slate-300 hover:text-white hover:bg-white/10"
             aria-label={t('Add to playlist')}
@@ -470,13 +497,7 @@ export function PlayerOverlay() {
         <div className="relative flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_minmax(22rem,0.75fr)] 2xl:grid-cols-[minmax(0,1fr)_minmax(26rem,0.7fr)] gap-10 px-10 pb-8">
           {/* Left: artwork and controls */}
           <section className="min-h-0 flex flex-col items-center justify-center gap-6" aria-label={t('Player')}>
-            <div className="w-full max-w-[min(50vh,32rem)] aspect-square rounded-3xl overflow-hidden shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)] bg-slate-800/80 flex items-center justify-center ring-1 ring-white/10">
-              {cover ? (
-                <img src={cover} alt={t('Cover')} className="w-full h-full object-cover" />
-              ) : (
-                <Music className="w-28 h-28 text-slate-600" aria-hidden />
-              )}
-            </div>
+            <div className="relative w-full max-w-[min(50vh,32rem)] aspect-square">{artwork}</div>
 
             <div className="w-full max-w-2xl text-center">
               <h1 className="text-3xl 2xl:text-4xl font-bold tracking-tight truncate" title={currentTrack.fileName}>
@@ -628,6 +649,7 @@ export function PlayerOverlay() {
           </section>
         </div>
 
+        {skinPicker}
         {showPlaylistPicker && (
           <PlaylistPicker tracks={[currentTrack]} onClose={() => setShowPlaylistPicker(false)} />
         )}
@@ -645,10 +667,10 @@ export function PlayerOverlay() {
         transition: dismissDragging ? 'none' : 'transform 0.2s ease-out, opacity 0.2s ease-out'
       }}
     >
-      {ambientBackground && (metadata?.coverArt ?? storedCover) && (
+      {ambientBackground && cover && (
         <>
           <img
-            src={(metadata?.coverArt ?? storedCover)!}
+            src={cover}
             alt=""
             aria-hidden
             className="absolute inset-0 -z-10 w-full h-full object-cover scale-150 blur-3xl opacity-40 pointer-events-none"
@@ -730,7 +752,15 @@ export function PlayerOverlay() {
         // Player View
         <>
           {/* Album Art with Flip and Swipe Gestures */}
-          <div className="flex-1 flex items-center justify-center p-8">
+          <div className="relative flex-1 flex items-center justify-center p-8">
+            <button
+              onClick={() => setShowSkinPicker(true)}
+              className="absolute top-0 right-3 z-10 p-2 text-slate-400 hover:text-white transition-colors"
+              aria-label={t('Player skin')}
+              title={t('Player skin')}
+            >
+              <Disc3 className="w-5 h-5" aria-hidden />
+            </button>
             <div
               {...cardSwipeHandlers}
               onClick={!isSwiping ? handleFlip : undefined}
@@ -750,20 +780,12 @@ export function PlayerOverlay() {
               >
                 {/* Front - Album Art */}
                 <div
-                  className="absolute inset-0 bg-slate-700 rounded-2xl shadow-2xl flex items-center justify-center"
+                  className="absolute inset-0"
                   style={{ backfaceVisibility: 'hidden' }}
                 >
-                  {metadata?.coverArt ? (
-                    <img
-                      src={metadata.coverArt}
-                      alt={t('Cover')}
-                      className="w-full h-full object-cover rounded-2xl"
-                    />
-                  ) : (
-                    <Music className="w-24 h-24 text-slate-500" />
-                  )}
-                  {/* Swipe hints */}
-                  {queue.length > 1 && (
+                  {artwork}
+                  {/* Swipe hints: over the plain cover only, they would hide parts of a skin */}
+                  {skin === 'cover' && queue.length > 1 && (
                     <>
                       <div className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400/50">
                         <SkipBack className="w-6 h-6" />
@@ -774,11 +796,11 @@ export function PlayerOverlay() {
                     </>
                   )}
                   {/* Tap hint */}
-                  <div className="absolute bottom-3 left-0 right-0 text-center">
+                  {skin === 'cover' && <div className="absolute bottom-3 left-0 right-0 text-center">
                     <span className="text-xs text-slate-400 bg-slate-800/80 px-3 py-1 rounded-full">
                       {showEqualizer ? t('Tap for visualizer') : t('Tap for details')}
                     </span>
-                  </div>
+                  </div>}
                 </div>
 
                 {/* Back - Equalizer or Metadata */}
@@ -1014,6 +1036,8 @@ export function PlayerOverlay() {
           </div>
         </>
       )}
+
+      {skinPicker}
 
       {/* Playlist Picker Modal */}
       {showPlaylistPicker && currentTrack && (
