@@ -1,5 +1,6 @@
-import { Check, Palette, Sparkles, ImageIcon, Wind } from 'lucide-react';
+import { Check, Disc3, Palette, Sparkles, ImageIcon, Wind } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { SkinGrid } from '@/components/player/skins/SkinPicker';
 import { ACCENTS, BACKGROUNDS } from '@/theme/themes';
 import { t } from '@/i18n';
 
@@ -97,6 +98,17 @@ export function AppearanceSettings() {
               );
             })}
           </div>
+        </div>
+
+        <div className="p-4 bg-slate-800 rounded-lg space-y-3">
+          <div className="flex items-center gap-3">
+            <Disc3 className="w-5 h-5 text-emerald-400" aria-hidden />
+            <div>
+              <p className="text-sm text-white">{t('Player skin')}</p>
+              <p className="text-xs text-slate-400">{t('How the artwork looks in the full player')}</p>
+            </div>
+          </div>
+          <SkinGrid />
         </div>
 
         <EffectRow

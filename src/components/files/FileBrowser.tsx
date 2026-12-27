@@ -1057,6 +1057,8 @@ export function FileBrowser({
                               <>
                                 {isCue && !manageActive ? t('Album (cue sheet)') : !isFolder && (file.sizeText ?? formatFileSize(file.size))}
                                 {manageActive && !isFolder && fileDate ? ` · ${formatDate(fileDate)}` : ''}
+                                {/* A search brings files of several folders */}
+                                {debouncedSearch && file.folderPath && file.folderPath !== '/' ? ` · ${file.folderPath}` : ''}
                               </>
                             }
                           />

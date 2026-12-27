@@ -40,7 +40,8 @@ desde el navegador).
   reanudar, cancelar, reintentar y quitar de la lista.
 - **Refrescar un canal** desde la app: el servidor indexa los ficheros nuevos de
   Telegram (el audio siempre; vídeo, documentos y fotos a elegir).
-- **Búsqueda global** en todos los canales y en los ficheros locales.
+- **Búsqueda global** en todos los canales y en los ficheros locales. Dentro de un canal, la
+  búsqueda incluye las subcarpetas de la carpeta abierta.
 - **Playlists** del servidor, guardables offline, y **playlists inteligentes** por
   reglas (canales, formatos, texto, fecha de alta, orden y límite).
 - **Historial**: escuchadas recientemente y más escuchadas.
@@ -54,6 +55,10 @@ desde el navegador).
 - **Escritorio**: paneles (navegación, contenido, "sonando ahora"), reproductor
   maximizado a pantalla completa, arrastrar pistas o carpetas a una playlist, atajos de
   teclado y teclas multimedia.
+- **Skins del reproductor**: tocadiscos con brazo que avanza con la canción, vinilo con funda,
+  vinilo ilustrado, CD, discman, casete, radiocasete, magnetófono de bobinas, MiniDisc, equipo
+  hi-fi con agujas que siguen la música, reproductor de bolsillo, foto instantánea y halo. Se
+  eligen con el botón del disco en el reproductor o en Ajustes → Apariencia.
 - Ecualizador de 10 bandas, refuerzo de graves, amplitud estéreo y nivelación de volumen.
 - Interfaz en **español** (por defecto) e inglés.
 

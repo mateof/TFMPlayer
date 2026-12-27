@@ -26,7 +26,9 @@ export interface SearchResults {
   failedChannels?: string[];
 }
 
-const SEARCH_LIMIT = 200;
+// The most the server accepts. Results are cut in channel-name order, so a low
+// limit drops whole channels from the end of the list
+const SEARCH_LIMIT = 500;
 // Older servers: how many favourite channels to search and how many at once
 const FALLBACK_MAX_CHANNELS = 25;
 const FALLBACK_CONCURRENCY = 4;
@@ -66,12 +68,59 @@ function localToChannelFile(dto: LocalFileDto): ChannelFile {
   };
 }
 
-async function serverSearch(q: string, scope: SearchScope, signal?: AbortSignal): Promise<SearchResults> {
+// Audio the server may not label as such: its name index knows fewer
+// extensions than its file listing (m4b, aiff...) and some none of them (ape, wv...)
+const AUDIO_NAME = /\.(mp[23]|m4[ab]|flac|wav|og[ga]|opus|aac|wma|aiff?|alac|ape|wv|mka|ds[fd]|dff|mpc|tta|tak|ac3|dts|amr|ra)$/i;
+
+const byName = (a: ChannelFile, b: ChannelFile) =>
+  a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+
+function mergeFiles(...lists: ChannelFile[][]): ChannelFile[] {
+  const byId = new Map<string, ChannelFile>();
+  for (const file of lists.flat()) {
+    if (!byId.has(file.id) && (file.category === 'Audio' || AUDIO_NAME.test(file.name))) byId.set(file.id, file);
+  }
+  return [...byId.values()].sort(byName);
+}
+
+/**
+ * Asks for the audio and for every type, and keeps the audio of both: the
+ * `audio` filter alone misses files that the server's web app shows, and the
+ * unfiltered search alone can fill its limit with photos and documents.
+ */
+async function searchBoth(
+  run: (filter: 'audio' | 'all') => Promise<SearchResults>,
+  signal?: AbortSignal
+): Promise<SearchResults> {
+  const [audio, all] = await Promise.all([
+    run('audio'),
+    run('all').catch((error) => {
+      if (signal?.aborted) throw error;
+      console.warn('Search without the audio filter failed:', error);
+      return null;
+    })
+  ]);
+  const groups = new Map<string, ChannelSearchGroup>();
+  for (const group of [...audio.channels, ...(all?.channels ?? [])]) {
+    const known = groups.get(group.channelId);
+    groups.set(group.channelId, { ...group, files: mergeFiles(known?.files ?? [], group.files) });
+  }
+  return {
+    channels: [...groups.values()]
+      .filter((g) => g.files.length > 0)
+      .sort((a, b) => a.channelName.localeCompare(b.channelName, undefined, { sensitivity: 'base' })),
+    local: mergeFiles(audio.local, all?.local ?? []),
+    truncated: audio.truncated || !!all?.truncated,
+    mode: 'server'
+  };
+}
+
+async function serverSearch(q: string, scope: SearchScope, filter: 'audio' | 'all', signal?: AbortSignal): Promise<SearchResults> {
   const client = await apiClient.getClient();
   const { data } = await client.get<{
     data: { channels: ChannelSearchGroup[]; local: LocalFileDto[]; truncated: boolean };
   }>('/api/mobile/search', {
-    params: { q, scope, filter: 'audio', limit: SEARCH_LIMIT },
+    params: { q, scope, filter, limit: SEARCH_LIMIT },
     // Walks every channel index: give it longer than ordinary requests
     timeout: 30000,
     signal
@@ -85,9 +134,9 @@ async function serverSearch(q: string, scope: SearchScope, signal?: AbortSignal)
 }
 
 /** Servers with `search.v1`: the same global search with v1 DTOs (media URLs included). */
-async function v1Search(q: string, scope: SearchScope, signal?: AbortSignal): Promise<SearchResults> {
+async function v1Search(q: string, scope: SearchScope, filter: 'audio' | 'all', signal?: AbortSignal): Promise<SearchResults> {
   const v1 = await getV1Api();
-  const data = await v1.search.global({ q, scope, filter: 'audio', limit: SEARCH_LIMIT }, signal);
+  const data = await v1.search.global({ q, scope, filter, limit: SEARCH_LIMIT }, signal);
   return {
     channels: (data?.channels ?? []).map((group) => ({
       channelId: group.channelId,
@@ -156,10 +205,10 @@ export const searchApi = {
   async search(q: string, scope: SearchScope = 'all', signal?: AbortSignal): Promise<SearchResults> {
     const caps = await serverCapabilities.get();
     if (caps.features.has('search.v1')) {
-      return v1Search(q, scope, signal);
+      return searchBoth((filter) => v1Search(q, scope, filter, signal), signal);
     }
     if (caps.features.has('search.global')) {
-      return serverSearch(q, scope, signal);
+      return searchBoth((filter) => serverSearch(q, scope, filter, signal), signal);
     }
     if (scope === 'local') {
       return { channels: [], local: [], truncated: false, mode: 'favorites' };

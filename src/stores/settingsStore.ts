@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { AccentId, BackgroundId } from '@/theme/themes';
+import { DEFAULT_SKIN, type SkinId } from '@/components/player/skins/skins';
 
 // Web Audio DSP chain settings ("sound enhancement")
 export interface SoundEnhancementSettings {
@@ -41,6 +42,7 @@ interface SettingsState {
   background: BackgroundId; // Background theme (dark variants or light)
   dynamicColor: boolean; // Accent follows the playing track's cover
   ambientBackground: boolean; // Blurred cover behind the player
+  playerSkin: SkinId; // Look of the artwork in the full player
   reduceMotion: boolean; // Turn off animations and transitions
   serverNotifications: boolean; // Show the server's notifications as toasts (events hub)
   playbackRate: number; // 0.5..3, applied to every track
@@ -62,7 +64,7 @@ interface SettingsState {
   setAutoCleanDays: (days: number) => void;
   setDebugLogging: (enabled: boolean) => void;
   setPlayback: (partial: Partial<Pick<SettingsState, 'serverNotifications' | 'playbackRate' | 'resumeLongTracks' | 'replayGain' | 'syncPlayerData'>>) => void;
-  setAppearance: (partial: Partial<Pick<SettingsState, 'accent' | 'background' | 'dynamicColor' | 'ambientBackground' | 'reduceMotion'>>) => void;
+  setAppearance: (partial: Partial<Pick<SettingsState, 'accent' | 'background' | 'dynamicColor' | 'ambientBackground' | 'reduceMotion' | 'playerSkin'>>) => void;
   clearSettings: () => void;
 }
 
@@ -89,6 +91,7 @@ export const useSettingsStore = create<SettingsState>()(
       dynamicColor: false,
       ambientBackground: true,
       reduceMotion: false,
+      playerSkin: DEFAULT_SKIN,
       serverNotifications: true,
       playbackRate: 1,
       resumeLongTracks: true,

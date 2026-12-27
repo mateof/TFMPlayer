@@ -1,0 +1,505 @@
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
+import { Music } from 'lucide-react';
+import { audioPlayer } from '@/services/audio/AudioPlayerService';
+import { formatDuration } from '@/utils/format';
+import { t } from '@/i18n';
+import { clip, playedRatio, tapeRadius, tonearmAngle, type SkinId } from './skins';
+import './skins.css';
+
+export interface SkinProps {
+  cover: string | null | undefined;
+  title: string;
+  artist: string;
+  isPlaying: boolean;
+  position: number;
+  duration: number;
+  /** Miniature of the skin picker: nothing moves and the audio is not analysed. */
+  still?: boolean;
+}
+
+// Every skin fills a square. What spins is an HTML layer of its own (an SVG
+// group would be repainted on every frame), drawn on a 200x200 or 400x400 SVG.
+
+function Layer({ children, size = 400, className = '', style }: { children: ReactNode; size?: number; className?: string; style?: CSSProperties }) {
+  return (
+    <svg viewBox={`0 0 ${size} ${size}`} className={`absolute inset-0 w-full h-full ${className}`} style={style} aria-hidden>
+      {children}
+    </svg>
+  );
+}
+
+/** Square box placed by its centre and width, in % of the skin. */
+function Box({ cx, cy, width, className = '', style, children }: { cx: number; cy: number; width: number; className?: string; style?: CSSProperties; children?: ReactNode }) {
+  return (
+    <div
+      className={`absolute aspect-square ${className}`}
+      style={{ left: `${cx - width / 2}%`, top: `${cy - width / 2}%`, width: `${width}%`, ...style }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Spin({ on, seconds, children }: { on: boolean; seconds: number; children: ReactNode }) {
+  return (
+    <div className="skin-spin absolute inset-0" data-on={on} style={{ animationDuration: `${seconds}s` }}>
+      {children}
+    </div>
+  );
+}
+
+/** The cover cut to a shape, or a note on the accent colour when there is none. */
+function CoverShape({ cover, x, y, width, height = width, shape }: { cover: SkinProps['cover']; x: number; y: number; width: number; height?: number; shape: ReactNode }) {
+  const id = useId();
+  const note = Math.min(width, height) * 0.4;
+  return (
+    <>
+      <clipPath id={id}>{shape}</clipPath>
+      <g clipPath={`url(#${id})`}>
+        {cover ? (
+          <image href={cover} x={x} y={y} width={width} height={height} preserveAspectRatio="xMidYMid slice" />
+        ) : (
+          <>
+            <rect x={x} y={y} width={width} height={height} fill="var(--color-emerald-600)" />
+            <Music x={x + (width - note) / 2} y={y + (height - note) / 2} width={note} height={note} color="#ffffff" opacity={0.75} />
+          </>
+        )}
+      </g>
+    </>
+  );
+}
+
+const GROOVES = Array.from({ length: 18 }, (_, i) => 41 + i * 3.2);
+
+function Record({ cover, on, picture = false }: { cover: SkinProps['cover']; on: boolean; picture?: boolean }) {
+  return (
+    <>
+      <Spin on={on} seconds={1.8}>
+        <Layer size={200}>
+          <circle cx={100} cy={100} r={99} fill="#101012" />
+          {picture
+            ? <CoverShape cover={cover} x={3} y={3} width={194} shape={<circle cx={100} cy={100} r={97} />} />
+            : <CoverShape cover={cover} x={65} y={65} width={70} shape={<circle cx={100} cy={100} r={35} />} />}
+          <g fill="none" stroke={picture ? '#000000' : '#ffffff'} strokeOpacity={picture ? 0.14 : 0.07}>
+            {GROOVES.map((r) => <circle key={r} cx={100} cy={100} r={r} />)}
+          </g>
+          <circle cx={100} cy={100} r={3} fill="#e5e7eb" />
+        </Layer>
+      </Spin>
+      {/* The light stays still while the record turns */}
+      <div className="skin-vinyl-shine absolute inset-0 rounded-full" />
+    </>
+  );
+}
+
+function Disc({ cover, on }: { cover: SkinProps['cover']; on: boolean }) {
+  return (
+    <div className="skin-disc-hole absolute inset-0 rounded-full">
+      <Spin on={on} seconds={1.6}>
+        <Layer size={200}>
+          <circle cx={100} cy={100} r={99} fill="#cfd4dc" />
+          <CoverShape cover={cover} x={4} y={4} width={192} shape={<circle cx={100} cy={100} r={96} />} />
+          <circle cx={100} cy={100} r={33} fill="#e2e8f0" fillOpacity={0.85} />
+          <circle cx={100} cy={100} r={24} fill="none" stroke="#94a3b8" strokeWidth={1.5} />
+        </Layer>
+      </Spin>
+      <div className="skin-cd-shine absolute inset-0 rounded-full" />
+    </div>
+  );
+}
+
+function Turntable({ cover, isPlaying, position, duration }: SkinProps) {
+  const angle = tonearmAngle(playedRatio(position, duration), isPlaying);
+  return (
+    <>
+      <Layer>
+        <rect width={400} height={400} rx={22} fill="#5b3a22" />
+        <rect x={8} y={8} width={384} height={384} rx={16} fill="#2a2b30" />
+        <circle cx={176} cy={196} r={166} fill="#17181b" />
+        <circle cx={352} cy={60} r={30} fill="#3f4148" />
+        <circle cx={40} cy={366} r={11} fill="#3f4148" />
+        <circle cx={40} cy={366} r={4} fill={isPlaying ? 'var(--color-emerald-400)' : '#17181b'} />
+        <rect x={360} y={250} width={8} height={100} rx={4} fill="#17181b" />
+        <rect x={354} y={294} width={20} height={12} rx={3} fill="#9ca3af" />
+      </Layer>
+      <Box cx={44} cy={49} width={78}><Record cover={cover} on={isPlaying} /></Box>
+      <div className="skin-arm absolute inset-0" style={{ transformOrigin: '88% 15%', transform: `rotate(${angle}deg)` }}>
+        <Layer>
+          <rect x={341} y={22} width={22} height={26} rx={4} fill="#6b7280" />
+          <rect x={349} y={44} width={6} height={214} rx={3} fill="#d1d5db" />
+          <circle cx={352} cy={60} r={14} fill="#9ca3af" />
+          <rect x={343} y={252} width={18} height={38} rx={4} fill="#e5e7eb" />
+        </Layer>
+      </div>
+    </>
+  );
+}
+
+function Sleeve({ cover, isPlaying }: SkinProps) {
+  return (
+    <>
+      <Box cx={isPlaying ? 66 : 50} cy={50} width={64} className="skin-slide"><Record cover={cover} on={isPlaying} /></Box>
+      <Layer className="drop-shadow-2xl">
+        <CoverShape cover={cover} x={6} y={60} width={280} shape={<rect x={6} y={60} width={280} height={280} rx={5} />} />
+        <rect x={278} y={60} width={8} height={280} fill="#000000" fillOpacity={0.25} />
+      </Layer>
+    </>
+  );
+}
+
+function PortableCd({ cover, title, isPlaying, position }: SkinProps) {
+  return (
+    <>
+      <Layer>
+        <rect x={6} y={6} width={388} height={388} rx={90} fill="#8b94a3" />
+        <rect x={14} y={14} width={372} height={372} rx={82} fill="#c3cad5" />
+        <circle cx={200} cy={176} r={152} fill="#1f2430" />
+        <rect x={92} y={340} width={216} height={34} rx={8} fill="#9fb59a" />
+        <text x={102} y={363} fontSize={17} fontFamily="monospace" fill="#1c2b1b">{formatDuration(position)}</text>
+        <text x={298} y={362} fontSize={13} fontFamily="monospace" textAnchor="end" fill="#1c2b1b">{clip(title, 15)}</text>
+      </Layer>
+      <Box cx={50} cy={44} width={70}><Disc cover={cover} on={isPlaying} /></Box>
+      <Layer>
+        <circle cx={200} cy={176} r={13} fill="#4b5563" />
+        <path d="M78 108 A140 140 0 0 1 176 38" fill="none" stroke="#ffffff" strokeOpacity={0.35} strokeWidth={9} strokeLinecap="round" />
+      </Layer>
+    </>
+  );
+}
+
+function ReelHub({ cx, cy, width, on }: { cx: number; cy: number; width: number; on: boolean }) {
+  return (
+    <Box cx={cx} cy={cy} width={width}>
+      <Spin on={on} seconds={3.5}>
+        <Layer size={200}>
+          <circle cx={100} cy={100} r={96} fill="#f3f4f6" />
+          <circle cx={100} cy={100} r={66} fill="#1f2937" />
+          {[0, 60, 120, 180, 240, 300].map((a) => (
+            <rect key={a} x={91} y={32} width={18} height={26} fill="#f3f4f6" transform={`rotate(${a} 100 100)`} />
+          ))}
+        </Layer>
+      </Spin>
+    </Box>
+  );
+}
+
+function Cassette({ cover, title, artist, isPlaying, position, duration }: SkinProps) {
+  const id = useId();
+  const played = playedRatio(position, duration);
+  return (
+    <>
+      <Layer className="drop-shadow-2xl">
+        <rect x={4} y={74} width={392} height={252} rx={16} fill="#26282e" />
+        <path d="M84 326 L98 284 H302 L316 326 Z" fill="#1a1b20" />
+        {[[18, 88], [382, 88], [18, 312], [382, 312]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={5} fill="#6b7280" />)}
+        <CoverShape cover={cover} x={32} y={90} width={336} height={186} shape={<rect x={32} y={90} width={336} height={186} rx={8} />} />
+        <rect x={42} y={99} width={316} height={48} rx={4} fill="#faf7ee" />
+        <text x={52} y={119} fontSize={16} fontWeight={700} fill="#1f2937">{clip(title, 34)}</text>
+        <text x={52} y={138} fontSize={13} fill="#4b5563">{clip(artist, 40)}</text>
+        <rect x={82} y={162} width={236} height={82} rx={41} fill="#26282e" />
+        <clipPath id={id}><rect x={164} y={168} width={72} height={70} /></clipPath>
+        <rect x={164} y={168} width={72} height={70} fill="#0b0c0f" />
+        <g clipPath={`url(#${id})`} fill="#5a3b28">
+          <circle cx={126} cy={203} r={tapeRadius(1 - played, 34, 84)} />
+          <circle cx={274} cy={203} r={tapeRadius(played, 34, 84)} />
+        </g>
+        <rect x={164} y={168} width={72} height={70} fill="none" stroke="#6b7280" strokeWidth={2} />
+        {[140, 260].map((x) => <circle key={x} cx={x} cy={308} r={6} fill="#0b0c0f" />)}
+      </Layer>
+      <ReelHub cx={31.5} cy={50.75} width={15} on={isPlaying} />
+      <ReelHub cx={68.5} cy={50.75} width={15} on={isPlaying} />
+    </>
+  );
+}
+
+function Speaker({ cx, on }: { cx: number; on: boolean }) {
+  return (
+    <Box cx={cx} cy={61} width={32}>
+      <Layer size={200}>
+        <circle cx={100} cy={100} r={98} fill="#9ca3af" />
+        <circle cx={100} cy={100} r={90} fill="#15161a" />
+      </Layer>
+      <div className="skin-pulse absolute inset-0" data-on={on}>
+        <Layer size={200}>
+          <circle cx={100} cy={100} r={74} fill="#2b2d34" />
+          <circle cx={100} cy={100} r={56} fill="none" stroke="#3f424b" strokeWidth={4} />
+          <circle cx={100} cy={100} r={26} fill="#4b4f5a" />
+        </Layer>
+      </div>
+    </Box>
+  );
+}
+
+function Boombox({ cover, title, isPlaying, position, duration }: SkinProps) {
+  const played = playedRatio(position, duration);
+  return (
+    <>
+      <Layer className="drop-shadow-2xl">
+        <path d="M70 96 V58 Q70 44 84 44 H316 Q330 44 330 58 V96" fill="none" stroke="#6b7280" strokeWidth={14} />
+        <rect x={4} y={90} width={392} height={240} rx={18} fill="#b8bec9" />
+        <rect x={16} y={102} width={368} height={56} rx={8} fill="#23252b" />
+        <rect x={26} y={112} width={348} height={36} rx={4} fill="#f5e6b8" />
+        <text x={36} y={128} fontSize={13} fontWeight={700} fill="#3b2f14">{clip(title, 44)}</text>
+        <path d="M36 139 H364" stroke="#3b2f14" strokeOpacity={0.4} strokeWidth={2} strokeDasharray="2 6" />
+        <rect x={35 + 326 * played} y={132} width={4} height={14} fill="#dc2626" />
+        <rect x={148} y={178} width={104} height={104} rx={8} fill="#23252b" />
+        <CoverShape cover={cover} x={156} y={186} width={88} shape={<rect x={156} y={186} width={88} height={88} rx={4} />} />
+        {[0, 1, 2, 3, 4].map((i) => (
+          <rect key={i} x={149 + i * 21} y={isPlaying && i === 2 ? 297 : 292} width={18} height={18} rx={3} fill={isPlaying && i === 2 ? 'var(--color-emerald-500)' : '#4b5563'} />
+        ))}
+      </Layer>
+      <Speaker cx={19.5} on={isPlaying} />
+      <Speaker cx={80.5} on={isPlaying} />
+    </>
+  );
+}
+
+function BigReel({ cx, on, share }: { cx: number; on: boolean; share: number }) {
+  return (
+    <Box cx={cx} cy={30} width={46}>
+      <Spin on={on} seconds={4}>
+        <Layer size={200}>
+          <circle cx={100} cy={100} r={tapeRadius(share, 42, 92)} fill="#4a2f1f" />
+          <circle cx={100} cy={100} r={96} fill="none" stroke="#d1d5db" strokeWidth={6} />
+          {[0, 120, 240].map((a) => (
+            <path key={a} d="M86 66 L74 8 H126 L114 66 Z" fill="#d1d5db" transform={`rotate(${a} 100 100)`} />
+          ))}
+          <circle cx={100} cy={100} r={38} fill="#d1d5db" />
+          <circle cx={100} cy={100} r={13} fill="#374151" />
+        </Layer>
+      </Spin>
+    </Box>
+  );
+}
+
+function ReelToReel({ cover, title, artist, isPlaying, position, duration }: SkinProps) {
+  const played = playedRatio(position, duration);
+  return (
+    <>
+      <Layer>
+        <rect width={400} height={400} rx={20} fill="#6b4a2f" />
+        <rect x={12} y={10} width={376} height={380} rx={8} fill="#b4bac4" />
+        {/* Tape from one reel to the other through the heads */}
+        <path d="M14 140 L60 246 H340 L386 140" fill="none" stroke="#4a2f1f" strokeWidth={3} />
+        <rect x={130} y={226} width={140} height={36} rx={6} fill="#374151" />
+        {[60, 340].map((x) => <circle key={x} cx={x} cy={240} r={10} fill="#4b5563" />)}
+        <rect x={28} y={284} width={344} height={92} rx={8} fill="#23252b" />
+        <CoverShape cover={cover} x={36} y={292} width={76} shape={<rect x={36} y={292} width={76} height={76} rx={4} />} />
+        <text x={126} y={318} fontSize={17} fontWeight={700} fill="#f3f4f6">{clip(title, 25)}</text>
+        <text x={126} y={338} fontSize={14} fill="#9ca3af">{clip(artist, 30)}</text>
+        <text x={126} y={362} fontSize={17} fontFamily="monospace" fill="#fbbf24">{formatDuration(position)}</text>
+      </Layer>
+      <BigReel cx={26.5} on={isPlaying} share={1 - played} />
+      <BigReel cx={73.5} on={isPlaying} share={played} />
+    </>
+  );
+}
+
+function MiniDisc({ cover, title, artist, isPlaying }: SkinProps) {
+  return (
+    <>
+      <Layer className="drop-shadow-2xl">
+        <path d="M40 24 H360 Q376 24 376 40 V360 Q376 376 360 376 H64 L24 336 V40 Q24 24 40 24 Z" fill="var(--color-emerald-600)" fillOpacity={0.55} />
+        <circle cx={200} cy={176} r={140} fill="#0b0c0f" fillOpacity={0.45} />
+      </Layer>
+      <Box cx={50} cy={44} width={66}><Disc cover={cover} on={isPlaying} /></Box>
+      <Layer>
+        <rect x={40} y={312} width={250} height={52} rx={5} fill="#faf7ee" />
+        <text x={50} y={334} fontSize={16} fontWeight={700} fill="#1f2937">{clip(title, 27)}</text>
+        <text x={50} y={353} fontSize={13} fill="#4b5563">{clip(artist, 32)}</text>
+        <rect x={304} y={120} width={72} height={112} rx={4} fill="#d1d5db" />
+        <rect x={314} y={130} width={8} height={92} rx={4} fill="#9ca3af" />
+        <path d="M40 24 H360 Q376 24 376 40 V60 L24 150 V40 Q24 24 40 24 Z" fill="#ffffff" fillOpacity={0.1} />
+      </Layer>
+    </>
+  );
+}
+
+const NEEDLE_REST = -48;
+
+/** Moves two needles with the level of the lows and of the rest of the music. */
+function useNeedles(active: boolean) {
+  const low = useRef<HTMLDivElement>(null);
+  const high = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const needles = [low.current, high.current];
+    const place = (levels: number[]) => needles.forEach((el, i) => {
+      if (el) el.style.transform = `rotate(${NEEDLE_REST + levels[i] * 96}deg)`;
+    });
+    const still = document.documentElement.classList.contains('reduce-motion')
+      || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const analyser = active && !still ? audioPlayer.initVisualizer() : null;
+    if (!analyser) {
+      place([0, 0]);
+      return;
+    }
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    const binWidth = analyser.context.sampleRate / analyser.fftSize;
+    const ranges = [[40, 250], [250, 6000]].map((edges) => edges.map((hz) => Math.round(hz / binWidth)));
+    const levels = [0, 0];
+    let last = performance.now();
+    let raf = requestAnimationFrame(function draw(now) {
+      analyser.getByteFrequencyData(data);
+      // Inertia of a real needle, the same at 60 and at 120 Hz
+      const ease = 1 - Math.exp(-(now - last) / 90);
+      last = now;
+      ranges.forEach(([from, to], i) => {
+        let sum = 0;
+        for (let bin = from; bin < to; bin++) sum += data[bin];
+        levels[i] += (Math.min(1, (sum / (to - from) / 255) * 1.15) - levels[i]) * ease;
+      });
+      place(levels);
+      raf = requestAnimationFrame(draw);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [active]);
+
+  return { low, high };
+}
+
+function MeterFace({ x }: { x: number }) {
+  return (
+    <g transform={`translate(${x} 34)`}>
+      <rect width={172} height={124} rx={8} fill="#f8e7b5" />
+      <path d="M26 66 A88 88 0 0 1 112 32" fill="none" stroke="#3b2f14" strokeWidth={2.5} />
+      <path d="M112 32 A88 88 0 0 1 146 66" fill="none" stroke="#dc2626" strokeWidth={5} />
+      <text x={86} y={86} textAnchor="middle" fontSize={17} fontWeight={700} fill="#3b2f14">VU</text>
+    </g>
+  );
+}
+
+function HiFi({ cover, title, artist, isPlaying, still }: SkinProps) {
+  const { low, high } = useNeedles(isPlaying && !still);
+  const needle = (x: number) => (
+    <Layer><rect x={x - 1.5} y={62} width={3} height={90} fill="#1f2937" /></Layer>
+  );
+  return (
+    <>
+      <Layer>
+        <rect width={400} height={400} rx={18} fill="#16171b" />
+        <rect x={8} y={8} width={384} height={384} rx={12} fill="#2b2d34" />
+        <MeterFace x={20} />
+        <MeterFace x={208} />
+      </Layer>
+      <div ref={low} className="absolute inset-0" style={{ transformOrigin: '26.5% 38%', transform: `rotate(${NEEDLE_REST}deg)` }}>{needle(106)}</div>
+      <div ref={high} className="absolute inset-0" style={{ transformOrigin: '73.5% 38%', transform: `rotate(${NEEDLE_REST}deg)` }}>{needle(294)}</div>
+      <Layer>
+        {[20, 208].map((x) => <path key={x} d={`M${x} 144 H${x + 172} V158 H${x} Z`} fill="#16171b" />)}
+        <CoverShape cover={cover} x={20} y={180} width={196} shape={<rect x={20} y={180} width={196} height={196} rx={6} />} />
+        <rect x={228} y={180} width={152} height={70} rx={6} fill="#071a14" />
+        <text x={238} y={208} fontSize={15} fontWeight={700} fill="var(--color-emerald-400)">{clip(title, 16)}</text>
+        <text x={238} y={232} fontSize={13} fill="var(--color-emerald-400)" opacity={0.75}>{clip(artist, 19)}</text>
+        <circle cx={304} cy={316} r={52} fill="#16171b" />
+        <circle cx={304} cy={316} r={45} fill="#8b909c" />
+        <circle cx={304} cy={316} r={36} fill="#a9aeb9" />
+        <rect x={302} y={274} width={4} height={20} rx={2} fill="#16171b" />
+        <circle cx={372} cy={368} r={4} fill={isPlaying ? 'var(--color-emerald-400)' : '#4b5563'} />
+      </Layer>
+    </>
+  );
+}
+
+function Pocket({ cover, title, artist, isPlaying, position, duration }: SkinProps) {
+  return (
+    <Layer className="drop-shadow-2xl">
+      <rect x={78} y={2} width={244} height={396} rx={26} fill="#e8eaee" />
+      <rect x={96} y={20} width={208} height={168} rx={8} fill="#0f1115" />
+      <CoverShape cover={cover} x={104} y={30} width={92} shape={<rect x={104} y={30} width={92} height={92} rx={3} />} />
+      <text x={204} y={56} fontSize={12} fontWeight={700} fill="#ffffff">{clip(title, 14)}</text>
+      <text x={204} y={74} fontSize={11} fill="#9ca3af">{clip(artist, 16)}</text>
+      {isPlaying
+        ? <path d="M206 96 L218 103 L206 110 Z" fill="var(--color-emerald-400)" />
+        : <path d="M206 96 h4 v14 h-4 Z M213 96 h4 v14 h-4 Z" fill="#9ca3af" />}
+      <rect x={104} y={142} width={192} height={6} rx={3} fill="#374151" />
+      <rect x={104} y={142} width={192 * playedRatio(position, duration)} height={6} rx={3} fill="var(--color-emerald-400)" />
+      <text x={104} y={170} fontSize={11} fill="#9ca3af">{formatDuration(position)}</text>
+      <text x={296} y={170} fontSize={11} textAnchor="end" fill="#9ca3af">{formatDuration(duration)}</text>
+      <circle cx={200} cy={292} r={84} fill="#ffffff" stroke="#cbd0d8" strokeWidth={2} />
+      <circle cx={200} cy={292} r={30} fill="#e8eaee" stroke="#cbd0d8" strokeWidth={2} />
+      <g fill="#9aa1ad">
+        <text x={200} y={234} textAnchor="middle" fontSize={13} fontWeight={700} letterSpacing={1}>MENU</text>
+        <path d="M252 285 L262 292 L252 299 Z M262 285 L272 292 L262 299 Z" />
+        <path d="M148 285 L138 292 L148 299 Z M138 285 L128 292 L138 299 Z" />
+        <path d="M188 345 L200 352 L188 359 Z M204 345 h4 v14 h-4 Z M211 345 h4 v14 h-4 Z" />
+      </g>
+    </Layer>
+  );
+}
+
+function Polaroid({ cover, title, artist }: SkinProps) {
+  return (
+    <Layer className="drop-shadow-2xl">
+      <g transform="rotate(-3 200 200)">
+        <rect x={36} y={12} width={328} height={376} rx={4} fill="#fbfaf5" />
+        <CoverShape cover={cover} x={56} y={32} width={288} shape={<rect x={56} y={32} width={288} height={288} />} />
+        <g textAnchor="middle" fontFamily="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" fill="#27303f">
+          <text x={200} y={350} fontSize={19}>{clip(title, 28)}</text>
+          <text x={200} y={374} fontSize={14} fillOpacity={0.7}>{clip(artist, 36)}</text>
+        </g>
+      </g>
+    </Layer>
+  );
+}
+
+function Halo({ cover, isPlaying, position, duration }: SkinProps) {
+  const length = 2 * Math.PI * 186;
+  return (
+    <>
+      <div className="skin-pulse absolute inset-[6%] rounded-full bg-emerald-500/40 blur-2xl" data-on={isPlaying} />
+      <Box cx={50} cy={50} width={84}>
+        <Spin on={isPlaying} seconds={30}>
+          <Layer size={200}>
+            <CoverShape cover={cover} x={0} y={0} width={200} shape={<circle cx={100} cy={100} r={100} />} />
+          </Layer>
+        </Spin>
+      </Box>
+      <Layer>
+        <g fill="none" strokeWidth={8} transform="rotate(-90 200 200)">
+          <circle cx={200} cy={200} r={186} stroke="#94a3b8" strokeOpacity={0.3} />
+          <circle
+            cx={200} cy={200} r={186} stroke="var(--color-emerald-400)"
+            strokeDasharray={`${length * playedRatio(position, duration)} ${length}`}
+          />
+        </g>
+      </Layer>
+    </>
+  );
+}
+
+function PlainCover({ cover }: SkinProps) {
+  return (
+    <div className="absolute inset-0 rounded-2xl overflow-hidden bg-slate-700 shadow-2xl flex items-center justify-center">
+      {cover
+        ? <img src={cover} alt="" className="w-full h-full object-cover" />
+        : <Music className="w-1/3 h-1/3 text-slate-500" aria-hidden />}
+    </div>
+  );
+}
+
+const RENDERERS: Record<SkinId, (props: SkinProps) => ReactNode> = {
+  cover: PlainCover,
+  turntable: Turntable,
+  sleeve: Sleeve,
+  picture: ({ cover, isPlaying }) => <Record cover={cover} on={isPlaying} picture />,
+  cd: ({ cover, isPlaying }) => <Disc cover={cover} on={isPlaying} />,
+  discman: PortableCd,
+  cassette: Cassette,
+  boombox: Boombox,
+  reel: ReelToReel,
+  minidisc: MiniDisc,
+  hifi: HiFi,
+  pocket: Pocket,
+  polaroid: Polaroid,
+  halo: Halo
+};
+
+/** Artwork of the full player drawn as the chosen skin. Fills its (square) parent. */
+export function PlayerSkin({ skin, ...props }: SkinProps & { skin: SkinId }) {
+  const Skin = RENDERERS[skin];
+  return (
+    <div className="absolute inset-0 select-none" {...(props.still ? { 'aria-hidden': true } : { role: 'img', 'aria-label': t('Cover') })}>
+      <Skin {...props} />
+    </div>
+  );
+}
