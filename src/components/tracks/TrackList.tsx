@@ -9,6 +9,7 @@ import { downloadManager, useDownloadStore } from '@/services/download/DownloadM
 import { useUiStore } from '@/stores/uiStore';
 import { setDragPayload } from '@/utils/dragTracks';
 import { trackUid } from '@/services/player/playerTrack';
+import { LocalCover } from './LocalCover';
 import { t } from '@/i18n';
 import type { Track } from '@/types/models';
 
@@ -118,8 +119,10 @@ export function TrackList({ tracks, onPlay, renderMeta, emptyText, label }: Trac
                     <span className="w-1 bg-emerald-400 animate-[eq_0.9s_ease-in-out_0.2s_infinite]" />
                     <span className="w-1 bg-emerald-400 animate-[eq_0.9s_ease-in-out_0.4s_infinite]" />
                   </div>
-                ) : track.isLocalFile ? (
-                  <HardDrive className="w-4 h-4 text-slate-400" />
+                ) : track.isLocalFile && track.filePath ? (
+                  <LocalCover filePath={track.filePath} fileId={track.fileId} className="w-10 h-10 rounded-lg object-cover">
+                    <HardDrive className="w-4 h-4 text-slate-400" />
+                  </LocalCover>
                 ) : (
                   <Music className={`w-4 h-4 ${isCurrent ? 'text-emerald-400' : 'text-slate-400'}`} />
                 )}

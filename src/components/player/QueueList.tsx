@@ -6,6 +6,7 @@ import { useAudioPlayer } from '@/hooks/useAudioPlayer';
 import { loadNextQueuePage } from '@/services/queue/QueueSourceService';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { resolveSkin, trackNumber } from './skins/skins';
+import { LocalCover } from '@/components/tracks/LocalCover';
 import { t } from '@/i18n';
 
 interface QueueListProps {
@@ -147,6 +148,10 @@ export function QueueList({ coverArts, active = true }: QueueListProps) {
               <div data-part="queue-cover" className="w-10 h-10 rounded bg-slate-700/80 flex items-center justify-center shrink-0 overflow-hidden" aria-hidden>
                 {coverArts[track.fileId] ? (
                   <img src={coverArts[track.fileId]} alt="" className="w-full h-full object-cover" />
+                ) : track.isLocalFile && track.filePath ? (
+                  <LocalCover filePath={track.filePath} fileId={track.fileId}>
+                    <Music className="w-4 h-4 text-slate-400" />
+                  </LocalCover>
                 ) : (
                   <Music className="w-4 h-4 text-slate-400" />
                 )}

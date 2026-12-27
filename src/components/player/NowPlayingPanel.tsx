@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Music, X, HardDrive, Radio, CloudDownload, Volume2 } from 'lucide-react';
 import { useAudioPlayer } from '@/hooks/useAudioPlayer';
+import { useCoverArt } from '@/hooks/useCoverArt';
 import { useUiStore } from '@/stores/uiStore';
 import { db } from '@/db/database';
 import { formatDuration, formatFileSize } from '@/utils/format';
@@ -11,7 +12,6 @@ import { t } from '@/i18n';
 const UPCOMING_LIMIT = 100;
 
 interface CachedInfo {
-  coverArt?: string;
   audioFormat?: string;
   audioBitrate?: number;
   cached: boolean;
@@ -25,13 +25,13 @@ export function NowPlayingPanel() {
   const currentRowRef = useRef<HTMLButtonElement>(null);
 
   const fileId = currentTrack?.fileId;
+  const coverArt = useCoverArt(fileId);
   useEffect(() => {
     if (!fileId) return;
     let cancelled = false;
     db.cachedTracks.get(fileId).then((cached) => {
       if (cancelled) return;
       setInfo({
-        coverArt: cached?.coverArt,
         audioFormat: cached?.audioFormat,
         audioBitrate: cached?.audioBitrate,
         cached: !!cached
@@ -72,8 +72,8 @@ export function NowPlayingPanel() {
 
       <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4 space-y-5">
         <div className="aspect-square w-full rounded-xl bg-slate-800 overflow-hidden flex items-center justify-center shadow-lg">
-          {info.coverArt ? (
-            <img src={info.coverArt} alt="" className="w-full h-full object-cover" />
+          {coverArt ? (
+            <img src={coverArt} alt="" className="w-full h-full object-cover" />
           ) : (
             <Music className="w-16 h-16 text-slate-600" />
           )}
