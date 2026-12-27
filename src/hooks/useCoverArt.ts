@@ -4,12 +4,24 @@ import { audioMetadataService } from '@/services/audio/AudioMetadataService';
 import { audioPlayer } from '@/services/audio/AudioPlayerService';
 import { usePlayerStore } from '@/stores/playerStore';
 import { thumbnailCover, urlCover } from '@/services/cover/thumbnailCover';
+import { embeddedCover, folderCover } from '@/services/cover/localCover';
+import type { Track } from '@/types/models';
+
+/** The cover of a track whose own tags gave none. */
+async function fallbackCover(track: Track, readFrom: string | undefined): Promise<string | null> {
+  if (!track.isLocalFile) return thumbnailCover(track);
+  // The server announced one: it is shown already
+  if (track.coverUrl || !track.filePath) return null;
+  // A transcoded download loses the picture: look in the original
+  const original = readFrom === 'blob' ? await embeddedCover(track.filePath).catch(() => null) : null;
+  return original ?? folderCover(track.filePath);
+}
 
 /**
  * Cover art of a track (null while unknown or when there is none): the one
  * stored with the download, else, for the track playing, the one embedded in
  * the head of the stream, else the thumbnail Telegram keeps for its message
- * (`files.thumbnails`). A cover the server announced with the track
+ * (`files.thumbnails`) or the image in the folder of a local file. A cover the server announced with the track
  * (`coverUrl`, from `files.audioInfo`) shows at once while the stream is
  * read. The answer is tied to the id it was asked for, so a
  * slow read for the previous track never shows up on the next one.
@@ -28,8 +40,9 @@ export function useCoverArt(fileId: string | undefined): string | null {
       if (cancelled || !track || track.fileId !== fileId) return;
       const meta = await audioMetadataService.getMetadata(track.fileId, track.streamUrl, track.fileSize);
       if (cancelled) return;
-      // No embedded picture (or tags not readable): Telegram's thumbnail
-      const art = meta?.coverArt ?? (await thumbnailCover(track));
+      // No embedded picture (or tags not readable): Telegram's thumbnail, or
+      // the image in the folder of a local file
+      const art = meta?.coverArt ?? (await fallbackCover(track, meta?.source));
       if (cancelled || !art) return;
       fromStreamDone = true;
       setCover({ id: fileId, art });

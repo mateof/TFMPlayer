@@ -17,6 +17,7 @@ import { fileToTrack } from '@/utils/channelTracks';
 import { localFileToTrack } from '@/utils/collectTracks';
 import { setDragPayload } from '@/utils/dragTracks';
 import { formatDuration, formatFileSize } from '@/utils/format';
+import { LocalCover } from '@/components/tracks/LocalCover';
 import { audioCoverSrc, audioDetailsLabel, loadAudioInfo, useAudioDetails, withAudioDetails } from '@/services/audio/audioInfo';
 import type { Track } from '@/types/models';
 import { t } from '@/i18n';
@@ -45,10 +46,17 @@ function ResultText({ track }: { track: Track }) {
   );
 }
 
-/** The cover Telegram keeps for a result, or the music icon. */
+/** The cover Telegram keeps for a result (or its own for local files), or the music icon. */
 function ResultCover({ track }: { track: Track }) {
   const cover = audioCoverSrc(useAudioDetails(track.isLocalFile ? undefined : track.channelId, track.fileId));
   const [failed, setFailed] = useState(false);
+  if (track.isLocalFile && track.filePath) {
+    return (
+      <LocalCover filePath={track.filePath} fileId={track.fileId} className="w-9 h-9 rounded-lg object-cover bg-slate-800">
+        <Music className="w-4 h-4" />
+      </LocalCover>
+    );
+  }
   if (!cover || failed) return <Music className="w-4 h-4" />;
   return (
     <img src={cover} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="w-9 h-9 rounded-lg object-cover bg-slate-800" />

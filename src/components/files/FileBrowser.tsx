@@ -41,6 +41,7 @@ import { dedupeTracks, MAX_SELECTION_TRACKS } from '@/utils/collectTracks';
 import { setDragPayload, type DragItem } from '@/utils/dragTracks';
 import { formatDate, formatDuration, formatFileSize } from '@/utils/format';
 import { isCueFile, listCueFiles, playableCueTracks, loadCueSheet, type CueSource } from '@/services/cue/cueSheets';
+import { LocalCover } from '@/components/tracks/LocalCover';
 import { audioCoverSrc, audioDetailsLabel, loadAudioInfo, useAudioDetails } from '@/services/audio/audioInfo';
 import type { ChannelFile, Track } from '@/types/models';
 import { t } from '@/i18n';
@@ -154,8 +155,8 @@ function RowText({ file, channelId, secondary }: { file: ChannelFile; channelId?
   );
 }
 
-/** Type icon of a row, or the cover Telegram keeps for an audio file when known. */
-function RowIcon({ file, channelId, isCue, cached }: { file: ChannelFile; channelId?: string; isCue: boolean; cached: boolean }) {
+/** Type icon of a row, or the cover of an audio file: the one Telegram keeps, or its own for local files. */
+function RowIcon({ file, channelId, isLocal, isCue, cached }: { file: ChannelFile; channelId?: string; isLocal: boolean; isCue: boolean; cached: boolean }) {
   const cover = audioCoverSrc(useAudioDetails(channelId, file.id));
   const [failed, setFailed] = useState(false);
   const isFolder = file.category === 'Folder';
@@ -176,6 +177,10 @@ function RowIcon({ file, channelId, isCue, cached }: { file: ChannelFile; channe
         />
       ) : isCue ? (
         <Disc3 className="w-5 h-5" aria-hidden />
+      ) : isLocal && file.category === 'Audio' ? (
+        <LocalCover filePath={file.path} fileId={file.id} className="w-10 h-10 rounded-lg object-cover bg-slate-800">
+          {categoryIcons.Audio}
+        </LocalCover>
       ) : (
         categoryIcons[file.category] || <Music className="w-5 h-5" aria-hidden />
       )}
@@ -1048,7 +1053,7 @@ export function FileBrowser({
                               {cached && <CachedBadge />}
                             </div>
                           ) : (
-                            <RowIcon file={file} channelId={isAudio ? audioInfoChannel : undefined} isCue={isCue} cached={cached} />
+                            <RowIcon file={file} isLocal={source.key === 'local'} channelId={isAudio ? audioInfoChannel : undefined} isCue={isCue} cached={cached} />
                           )}
                           <RowText
                             file={file}

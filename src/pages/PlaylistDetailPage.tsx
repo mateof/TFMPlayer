@@ -27,6 +27,7 @@ import {
 } from '@/db/database';
 import type { PlaylistDetail, Track } from '@/types/models';
 import { confirmDialog } from '@/components/common/confirm';
+import { LocalCover } from '@/components/tracks/LocalCover';
 import { t } from '@/i18n';
 
 const detailKey = (id: string) => ['playlists', id, 'detail'] as const;
@@ -715,6 +716,10 @@ export function PlaylistDetailPage() {
                   >
                     {coverArt ? (
                       <img src={coverArt} alt={t('Cover')} className="w-full h-full object-cover rounded-lg" />
+                    ) : track.isLocalFile && track.filePath ? (
+                      <LocalCover filePath={track.filePath} fileId={track.fileId} className="w-10 h-10 object-cover rounded-lg">
+                        <Music className={`w-5 h-5 ${isCurrentTrack ? 'text-emerald-400' : 'text-slate-400'}`} />
+                      </LocalCover>
                     ) : (
                       <Music className={`w-5 h-5 ${isCurrentTrack ? 'text-emerald-400' : 'text-slate-400'}`} />
                     )}

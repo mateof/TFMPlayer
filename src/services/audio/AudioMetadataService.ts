@@ -5,6 +5,8 @@ import { db, getApiCache, setApiCache } from '@/db/database';
 import type { CachedTrackEntity } from '@/db/database';
 import { tagsFromMetadata } from '@/utils/audioTags';
 import { apiClient } from '@/services/api/client';
+import { openRemoteFile } from '@/utils/remoteFile';
+import { tagEnd } from '@/utils/tagEnd';
 
 export interface AudioMetadata {
   // Technical info
@@ -38,14 +40,20 @@ export interface AudioMetadata {
   // mode): tags/cover are present but technical info may be missing
   partial?: boolean;
 
-  // What the persisted entry was parsed from. Older entries have none: those
-  // read from the stream may have lost a cover that didn't fit the head read.
-  source?: 'blob' | 'url';
+  // What the persisted entry was parsed from: the download, the start of the
+  // stream, or a local file of the server (read wherever its tags are). Older
+  // entries have none or 'url': they may have lost a cover that didn't fit
+  // the head read.
+  source?: 'blob' | 'stream' | 'file' | 'url';
 }
 
 // The tags (and the embedded picture) live at the start of the file: a large
 // cover needs more than 256 KB
 const HEAD_BYTES = 512 * 1024;
+// Tags that go on past the head (big covers) are read up to here
+const MAX_TAG_BYTES = 16 * 1024 * 1024;
+
+const isLocalStream = (url: string) => url.includes('/stream/local');
 
 class AudioMetadataService {
   private metadataCache = new Map<string, AudioMetadata>();
@@ -67,7 +75,7 @@ class AudioMetadataService {
     try {
       // Full metadata persisted from a previous parse: no file work at all
       const persisted = await getApiCache<AudioMetadata>(`trackmeta:${trackId}`);
-      if (persisted && (persisted.coverArt || persisted.source)) {
+      if (persisted && (persisted.coverArt || (persisted.source && persisted.source !== 'url'))) {
         this.metadataCache.set(trackId, persisted);
         return persisted;
       }
@@ -95,9 +103,10 @@ class AudioMetadataService {
       // Try to fetch partial data from URL for streaming tracks (pointless
       // without network)
       if (!navigator.onLine) return null;
-      const metadata = await this.extractFromUrl(streamUrl, fileSize);
+      const whole = isLocalStream(streamUrl) ? await this.extractFromLocalFile(streamUrl) : null;
+      const metadata = whole ?? (await this.extractFromUrl(streamUrl, fileSize));
       if (metadata) {
-        metadata.source = 'url';
+        metadata.source = whole ? 'file' : 'stream';
         this.metadataCache.set(trackId, metadata);
         setApiCache(`trackmeta:${trackId}`, metadata).catch(() => {});
         return metadata;
@@ -162,6 +171,21 @@ class AudioMetadataService {
     }
   }
 
+  // A file in the server's own disk: any part of it is at hand, so the tags
+  // are found also when they are at the end or bigger than the head
+  private async extractFromLocalFile(url: string): Promise<AudioMetadata | null> {
+    try {
+      const apiKey = await apiClient.getApiKey();
+      const file = await openRemoteFile(url, { headers: apiKey ? { 'X-API-Key': apiKey } : {}, headBytes: HEAD_BYTES });
+      if (!file) return null;
+      const metadata = await (await loadMusicMetadata()).parseBlob(file, { skipPostHeaders: true });
+      return this.parseMetadata(metadata, file.size);
+    } catch (error) {
+      console.warn('Failed to read the local file:', error);
+      return null;
+    }
+  }
+
   private async extractFromUrl(url: string, fileSize?: number): Promise<AudioMetadata | null> {
     try {
       // The stored stream URL has no key: the server answers 401 without it
@@ -205,8 +229,7 @@ class AudioMetadataService {
         return this.parseMetadata(metadata, fileSize);
       }
 
-      const buffer = await response.arrayBuffer();
-      const uint8Array = new Uint8Array(buffer);
+      let uint8Array: Uint8Array = new Uint8Array(await response.arrayBuffer());
 
       // Get content-length from headers for total file size
       const contentRange = response.headers.get('content-range');
@@ -218,11 +241,35 @@ class AudioMetadataService {
         }
       }
 
+      // A cover bigger than the head: read on until the tags end
+      if (response.status === 206) uint8Array = await this.readWholeTag(url, auth, uint8Array, totalSize);
+
       const metadata = await (await loadMusicMetadata()).parseBuffer(uint8Array, { size: totalSize }, { skipPostHeaders: true });
       return this.parseMetadata(metadata, totalSize);
     } catch (error) {
       console.error('Failed to extract metadata from URL:', error);
       return null;
+    }
+  }
+
+  private async readWholeTag(url: string, auth: Record<string, string>, head: Uint8Array, size = Infinity): Promise<Uint8Array> {
+    let bytes = head;
+    for (;;) {
+      const end = tagEnd(bytes);
+      if (end <= bytes.length || end > MAX_TAG_BYTES || bytes.length >= size) return bytes;
+      // Some audio after the tags too, for the technical details
+      const stop = Math.min(size, end + 64 * 1024);
+      const response = await fetch(url, { headers: { ...auth, Range: `bytes=${bytes.length}-${stop - 1}` } });
+      if (response.status !== 206) {
+        await response.body?.cancel();
+        return bytes;
+      }
+      const more = new Uint8Array(await response.arrayBuffer());
+      if (more.length === 0) return bytes;
+      const joined = new Uint8Array(bytes.length + more.length);
+      joined.set(bytes);
+      joined.set(more, bytes.length);
+      bytes = joined;
     }
   }
 

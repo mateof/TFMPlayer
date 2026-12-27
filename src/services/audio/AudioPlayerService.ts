@@ -1,5 +1,6 @@
 import { usePlayerStore } from '@/stores/playerStore';
 import { db } from '@/db/database';
+import { shrinkImage } from '@/utils/shrinkImage';
 import { apiClient, buildStreamUrlWithAuth, buildLocalStreamUrlWithAuth } from '@/services/api/client';
 import { appendApiKey } from '@/services/api/v1/http';
 import { isMessageTrack } from '@/utils/messageTracks';
@@ -897,6 +898,14 @@ class AudioPlayerService {
   }
 
   updateCoverArt(coverArtDataUrl: string | null): void {
+    // Chrome refuses artwork URLs over 2 MB: big covers go smaller
+    if (coverArtDataUrl && coverArtDataUrl.length > 1_500_000) {
+      const fileId = usePlayerStore.getState().currentTrack?.fileId;
+      void shrinkImage(coverArtDataUrl, 512).then((small) => {
+        if (small.length < coverArtDataUrl.length && usePlayerStore.getState().currentTrack?.fileId === fileId) this.updateCoverArt(small);
+      });
+      return;
+    }
     this.currentCoverArt = coverArtDataUrl;
     if (this.mediaSessionEnabled && coverArtDataUrl) this.updateMediaSession();
   }
