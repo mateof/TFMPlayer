@@ -1,3 +1,5 @@
+import { formatDuration } from '@/utils/format';
+
 /** Looks of the full player: artwork, controls and queue. Labels are i18n keys, translated where rendered. */
 export const SKINS = [
   { id: 'cover', label: 'Cover art' },
@@ -53,10 +55,10 @@ export function tempoLabel(rate: number): string {
 
 const SEGMENTS: Record<string, string> = {
   '0': '1111110', '1': '0110000', '2': '1101101', '3': '1111001', '4': '0110011',
-  '5': '1011011', '6': '1011111', '7': '1110000', '8': '1111111', '9': '1111011'
+  '5': '1011011', '6': '1011111', '7': '1110000', '8': '1111111', '9': '1111011', '-': '0000001'
 };
 
-/** Which of the seven bars (a to g) of a digit are on; none for a blank. */
+/** Which of the seven bars (a to g) of a digit (or a minus sign) are on; none for a blank. */
 export function segmentsOf(digit: string): boolean[] {
   return [...(SEGMENTS[digit] ?? '0000000')].map((bar) => bar === '1');
 }
@@ -111,4 +113,11 @@ export function ringValue(angle: number, last: number | null): number {
   const value = angle / 360;
   if (last !== null && Math.abs(value - last) > 0.5) return last > 0.5 ? 1 : 0;
   return value;
+}
+
+/** Clock of a player: the time played or, with a minus sign, the time left (when the length is known). */
+export function clockText(position: number, duration: number, remaining: boolean): string {
+  if (!remaining || !(duration > 0)) return formatDuration(position);
+  // In whole seconds, so that both add up to the length
+  return `-${formatDuration(Math.max(0, Math.floor(duration) - Math.floor(position)))}`;
 }

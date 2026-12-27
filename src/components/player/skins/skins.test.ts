@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { missingTranslations } from '@/i18n';
-import { clip, discRpm, playedRatio, resolveSkin, SKINS, tapeRadius, tonearmAngle, trackNumber, angleAt, ringValue, secondsAhead, segmentsOf, tempoLabel, turnBy } from './skins';
+import { clip, clockText, discRpm, playedRatio, resolveSkin, SKINS, tapeRadius, tonearmAngle, trackNumber, angleAt, ringValue, secondsAhead, segmentsOf, tempoLabel, turnBy } from './skins';
 
 describe('player skins', () => {
   it('has every name translated (t(variable) is invisible to the i18n test)', () => {
@@ -58,6 +58,14 @@ describe('player skins', () => {
     expect(segmentsOf('8').every(Boolean)).toBe(true);
     expect(segmentsOf('1').filter(Boolean)).toHaveLength(2);
     expect(segmentsOf(' ').some(Boolean)).toBe(false);
+  });
+
+  it('shows the time played or left', () => {
+    expect(clockText(65.9, 200.4, false)).toBe('1:05');
+    expect(clockText(65.9, 200.4, true)).toBe('-2:15');
+    expect(clockText(201, 200.4, true)).toBe('-0:00');
+    expect(clockText(65, 0, true)).toBe('1:05');
+    expect(segmentsOf('-').filter(Boolean)).toHaveLength(1);
   });
 
   it('counts what is loaded ahead', () => {
