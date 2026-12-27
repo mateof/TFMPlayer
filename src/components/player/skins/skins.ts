@@ -51,6 +51,22 @@ export function tempoLabel(rate: number): string {
   return `${percent > 0 ? '+' : percent < 0 ? '−' : ''}${Math.abs(percent)}%`;
 }
 
+const SEGMENTS: Record<string, string> = {
+  '0': '1111110', '1': '0110000', '2': '1101101', '3': '1111001', '4': '0110011',
+  '5': '1011011', '6': '1011111', '7': '1110000', '8': '1111111', '9': '1111011'
+};
+
+/** Which of the seven bars (a to g) of a digit are on; none for a blank. */
+export function segmentsOf(digit: string): boolean[] {
+  return [...(SEGMENTS[digit] ?? '0000000')].map((bar) => bar === '1');
+}
+
+/** Seconds already loaded from a position on. */
+export function secondsAhead(ranges: { start: number; end: number }[], position: number): number {
+  const range = ranges.find((r) => r.start <= position + 0.5 && r.end > position);
+  return range ? range.end - position : 0;
+}
+
 /** SVG text has no ellipsis. */
 export function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
@@ -63,6 +79,11 @@ export function playedRatio(position: number, duration: number): number {
 /** Tonearm in degrees: beside the record until something has played, then from the edge to the label. */
 export function tonearmAngle(ratio: number, isPlaying: boolean): number {
   return isPlaying || ratio > 0 ? 15 + 21 * ratio : 0;
+}
+
+/** Turns per minute of a CD: fast at the start (inside) and slower outwards, since it is read at a constant 1.25 m/s. */
+export function discRpm(played: number): number {
+  return (60 * 1250) / (2 * Math.PI * tapeRadius(played, 25, 58));
 }
 
 /** Radius of the tape left on a reel: the tape has a fixed area, so it goes with the square root. */

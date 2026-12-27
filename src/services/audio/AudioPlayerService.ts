@@ -162,6 +162,8 @@ class AudioPlayerService {
   private visualizerInitialized = false;
   private nodes = new Map<HTMLAudioElement, ElementNodes>();
   private mixBus: GainNode | null = null;
+  // Last step of the graph: silenced while a DJ deck scratches
+  private graphOutput: GainNode | null = null;
   private chainInput: GainNode | null = null;
   private chainOutput: AudioNode | null = null;
   private eqFilters: BiquadFilterNode[] = [];
@@ -429,6 +431,23 @@ class AudioPlayerService {
     }
   }
 
+  /** Whether what sounds can be read (not every browser can without the graph). */
+  canTapAudio(): boolean {
+    return !!this.mixBus || 'captureStream' in this.audio;
+  }
+
+  /** Silences the player without pausing it, while a DJ deck plays the scratch. */
+  setScratching(on: boolean): void {
+    if (this.graphOutput) this.graphOutput.gain.value = on ? 0 : 1;
+    // Also when the graph was built halfway through a scratch
+    this.elements.forEach((el) => { el.muted = on && !this.graphOutput; });
+  }
+
+  /** Volume for the scratch: the graph already applies the one of the user, the captured stream doesn't. */
+  scratchVolume(): number {
+    return this.mixBus ? 1 : this.masterVolume * (this.levels.get(this.audio) ?? 1) * this.trackGainFactor(this.audio, false);
+  }
+
   refreshVisualizer(): void {
     // Nothing to draw with the screen off; reconnects on visibilitychange
     if (document.hidden) return;
@@ -478,7 +497,9 @@ class AudioPlayerService {
         this.nodes.set(el, { source, gain });
         this.applyLevel(el);
       }
-      this.mixBus.connect(ctx.destination);
+      this.graphOutput = ctx.createGain();
+      this.graphOutput.connect(ctx.destination);
+      this.mixBus.connect(this.graphOutput);
       return true;
     } catch (error) {
       console.error('Failed to build the audio graph:', error);
@@ -579,7 +600,7 @@ class AudioPlayerService {
     const useChain = enabled && canChain;
     if (useChain) this.mixBus.connect(this.chainInput!);
     const tail = useChain ? this.chainOutput! : this.mixBus;
-    tail.connect(this.audioContext.destination);
+    tail.connect(this.graphOutput ?? this.audioContext.destination);
     if (this.analyserNode) tail.connect(this.analyserNode);
     this.dspEnabled = useChain;
   }

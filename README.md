@@ -58,7 +58,8 @@ desde el navegador).
 - **Skins del reproductor**: tocadiscos con brazo que avanza con la canción, vinilo con funda,
   vinilo ilustrado, CD, discman, casete, radiocasete, magnetófono de bobinas, MiniDisc, equipo
   hi-fi con agujas que siguen la música, reproductor de bolsillo, foto instantánea, halo y dos
-  mesas de DJ (estilo Pioneer y Denon) con jog, CUE, hot cues, tempo y luces al ritmo. Cada
+  mesas de DJ (estilo Pioneer y Denon) con scratch en el plato, CUE, hot cues, tempo y luces
+  al ritmo. Cada
   una es un aparato a pantalla completa con los controles integrados: la rueda del reproductor
   de bolsillo cambia el volumen al girarla, el dial del radiocasete busca en la canción, el aro
   del CD marca el progreso... La cola se abre dentro del propio aparato. Se eligen con el botón

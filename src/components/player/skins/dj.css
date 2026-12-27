@@ -74,8 +74,9 @@
   cursor: grab;
   background: #050506;
   box-shadow: 0 8px 22px rgb(0 0 0 / 0.6), 0 0 0 2px #3f4147;
-  > * { pointer-events: none; }
+  > :not(.dj-touch) { pointer-events: none; }
 }
+.dj-touch { position: absolute; inset: 14%; border-radius: 50%; }
 .dj-ring {
   position: absolute;
   inset: 2.5%;

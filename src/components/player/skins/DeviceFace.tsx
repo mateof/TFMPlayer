@@ -3,8 +3,11 @@ import { Music } from 'lucide-react';
 import { t } from '@/i18n';
 import { BigReel, Box, Cassette, CoverShape, Disc, Layer, Meters, Record, Speaker, Spin, Turntable } from './PlayerSkin';
 import { Info, Knob, Modes, NextKey, PlayKey, PreviousKey, SeekBar, SeekRing, Stage, Times, Transport, VolumeBar, VolumeFader, Wheel, type FaceProps } from './parts';
+import { DiscmanLabels, DiscmanLcd } from './DiscmanLcd';
 import { DjFace } from './DjDeck';
 import { playedRatio, type SkinId } from './skins';
+import '@fontsource/vt323/latin-400.css';
+import '@fontsource/vt323/latin-ext-400.css';
 import './faces.css';
 
 // Each skin is a device that fills the player: the controls are its own keys,
@@ -77,17 +80,11 @@ function DiscFace({ p, children, hub }: P & { children: ReactNode; hub: number }
 function DiscmanFace({ p }: P) {
   return (
     <>
-      <Stage p={p}>
-        <div className="discman-lid absolute inset-0 rounded-full" />
-        <Box cx={50} cy={50} width={86}><Disc cover={p.cover} on={p.isPlaying} /></Box>
-        <Layer>
-          <circle cx={200} cy={200} r={17} fill="#4b5563" />
-          <path d="M62 118 A160 160 0 0 1 172 42" fill="none" stroke="#ffffff" strokeOpacity={0.35} strokeWidth={9} strokeLinecap="round" />
-        </Layer>
-      </Stage>
-      <div data-part="panel" className="face-lcd"><Info p={p} /><Progress p={p} /></div>
+      <Stage p={p}><Disc cover={p.cover} on={p.isPlaying} played={playedRatio(p.position, p.duration)} /></Stage>
+      <DiscmanLabels p={p} />
+      <DiscmanLcd p={p} />
       <Transport p={p} />
-      <div className="face-extra"><VolumeBar p={p} /></div>
+      <div className="face-extra discman-volume"><VolumeBar p={p} /></div>
     </>
   );
 }
@@ -163,7 +160,7 @@ function MiniDiscFace({ p }: P) {
     <>
       <Stage p={p}>
         <div className="minidisc-well absolute inset-0 rounded-full" />
-        <Box cx={50} cy={50} width={94}><Disc cover={p.cover} on={p.isPlaying} /></Box>
+        <Box cx={50} cy={50} width={94}><Disc cover={p.cover} on={p.isPlaying} played={playedRatio(p.position, p.duration)} /></Box>
         {/* Metal shutter, sliding in from the edge of the cartridge */}
         <div className="minidisc-shutter absolute top-[31%] -right-5 w-[24%] h-[38%]"><i /></div>
       </Stage>
@@ -231,7 +228,7 @@ const FACES: Record<DeviceId, (props: P) => ReactNode> = {
   turntable: TurntableFace,
   sleeve: SleeveFace,
   picture: ({ p }) => <DiscFace p={p} hub={22}><Record cover={p.cover} on={p.isPlaying} picture /></DiscFace>,
-  cd: ({ p }) => <DiscFace p={p} hub={25}><Disc cover={p.cover} on={p.isPlaying} /></DiscFace>,
+  cd: ({ p }) => <DiscFace p={p} hub={25}><Disc cover={p.cover} on={p.isPlaying} played={playedRatio(p.position, p.duration)} /></DiscFace>,
   discman: DiscmanFace,
   cassette: CassetteFace,
   boombox: BoomboxFace,
@@ -243,9 +240,11 @@ const FACES: Record<DeviceId, (props: P) => ReactNode> = {
   halo: ({ p }) => (
     <DiscFace p={p} hub={26}>
       <div className="skin-pulse absolute inset-0 rounded-full bg-emerald-500/40 blur-2xl" data-on={p.isPlaying} />
-      <Spin on={p.isPlaying} seconds={30}>
-        <Layer size={200}><CoverShape cover={p.cover} x={0} y={0} width={200} shape={<circle cx={100} cy={100} r={100} />} /></Layer>
-      </Spin>
+      <div className="absolute inset-0 rounded-full overflow-hidden">
+        <Spin on={p.isPlaying} seconds={30}>
+          <Layer size={200}><CoverShape cover={p.cover} x={0} y={0} width={200} shape={<rect width={200} height={200} />} /></Layer>
+        </Spin>
+      </div>
     </DiscFace>
   ),
   pioneer: ({ p }) => <DjFace p={p} model="pioneer" />,

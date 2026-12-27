@@ -1,8 +1,8 @@
-import { useId, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
 import { Music } from 'lucide-react';
 import { formatDuration } from '@/utils/format';
 import { t } from '@/i18n';
-import { clip, playedRatio, tapeRadius, tonearmAngle, type SkinId } from './skins';
+import { clip, discRpm, playedRatio, tapeRadius, tonearmAngle, type SkinId } from './skins';
 import { LOW_HIGH, useLevels } from './useLevels';
 import './skins.css';
 import './skin-themes.css';
@@ -41,9 +41,40 @@ export function Box({ cx, cy, width, className = '', style, children }: { cx: nu
   );
 }
 
-export function Spin({ on, seconds, children }: { on: boolean; seconds: number; children: ReactNode }) {
+/**
+ * Something that turns. The motor takes a moment to reach its speed and to
+ * stop (`ramp`, in milliseconds); `rate` multiplies the speed without a jump.
+ */
+export function Spin({ on, seconds, rate = 1, ramp = 800, children }: { on: boolean; seconds: number; rate?: number; ramp?: number; children: ReactNode }) {
+  const layer = useRef<HTMLDivElement>(null);
+  const speed = useRef(0);
+  useEffect(() => {
+    const el = layer.current;
+    if (!el) return;
+    const goal = on ? rate : 0;
+    if (goal === 0 && speed.current === 0) return;
+    el.dataset.moving = 'true';
+    // No animation with reduced motion
+    const animation = el.getAnimations?.()[0];
+    if (!animation) return;
+    const from = speed.current;
+    // Small changes of speed along the disc need no motor
+    const length = on && from > 0 && Math.abs(goal - from) < goal * 0.2 ? 0 : ramp;
+    const start = performance.now();
+    let raf = 0;
+    const step = () => {
+      const t = length > 0 ? Math.min(1, (performance.now() - start) / length) : 1;
+      // Speeds up gently and brakes the same way
+      speed.current = from + (goal - from) * t * t * (3 - 2 * t);
+      animation.playbackRate = speed.current;
+      if (t < 1) raf = requestAnimationFrame(step);
+      else if (goal === 0) el.dataset.moving = 'false';
+    };
+    step();
+    return () => cancelAnimationFrame(raf);
+  }, [on, rate, ramp]);
   return (
-    <div className="skin-spin absolute inset-0" data-on={on} style={{ animationDuration: `${seconds}s` }}>
+    <div ref={layer} className="skin-spin absolute inset-0" style={{ animationDuration: `${seconds}s` }}>
       {children}
     </div>
   );
@@ -70,16 +101,22 @@ export function CoverShape({ cover, x, y, width, height = width, shape }: { cove
   );
 }
 
+/** The outline of what turns stays still, so it is always a perfect circle. */
+function Round({ children, className = 'inset-0' }: { children: ReactNode; className?: string }) {
+  return <div className={`absolute rounded-full overflow-hidden ${className}`}>{children}</div>;
+}
+
 const GROOVES = Array.from({ length: 18 }, (_, i) => 41 + i * 3.2);
 
 export function Record({ cover, on, picture = false }: { cover: SkinProps['cover']; on: boolean; picture?: boolean }) {
   return (
     <>
+      <Round>
       <Spin on={on} seconds={1.8}>
         <Layer size={200}>
-          <circle cx={100} cy={100} r={99} fill="#101012" />
+          <rect width={200} height={200} fill="#101012" />
           {picture
-            ? <CoverShape cover={cover} x={3} y={3} width={194} shape={<circle cx={100} cy={100} r={97} />} />
+            ? <CoverShape cover={cover} x={0} y={0} width={200} shape={<rect width={200} height={200} />} />
             : <CoverShape cover={cover} x={65} y={65} width={70} shape={<circle cx={100} cy={100} r={35} />} />}
           <g fill="none" stroke={picture ? '#000000' : '#ffffff'} strokeOpacity={picture ? 0.14 : 0.07}>
             {GROOVES.map((r) => <circle key={r} cx={100} cy={100} r={r} />)}
@@ -87,24 +124,81 @@ export function Record({ cover, on, picture = false }: { cover: SkinProps['cover
           <circle cx={100} cy={100} r={3} fill="#e5e7eb" />
         </Layer>
       </Spin>
+      </Round>
+      <Layer size={200}><circle cx={100} cy={100} r={98.2} fill="none" stroke="#101012" strokeWidth={3} /></Layer>
       {/* The light stays still while the record turns */}
       <div className="skin-vinyl-shine absolute inset-0 rounded-full" />
     </>
   );
 }
 
-export function Disc({ cover, on }: { cover: SkinProps['cover']; on: boolean }) {
+const BLUR_SIZE = 256;
+
+/** The cover as the eye sees it at hundreds of turns per minute: smeared into rings. */
+function MotionBlur({ cover, on }: { cover: string; on: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const image = new Image();
+    image.onload = () => {
+      const ctx = canvas.current?.getContext('2d');
+      if (!ctx) return;
+      const copy = document.createElement('canvas');
+      copy.width = copy.height = BLUR_SIZE;
+      const side = Math.min(image.naturalWidth, image.naturalHeight);
+      ctx.globalAlpha = 1;
+      ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, BLUR_SIZE, BLUR_SIZE);
+      // Each pass mixes the picture with itself turned half as much: 128 angles in 7 passes
+      for (let angle = Math.PI; angle > 0.04; angle /= 2) {
+        copy.getContext('2d')!.drawImage(ctx.canvas, 0, 0);
+        ctx.save();
+        ctx.globalAlpha = 0.5;
+        ctx.translate(BLUR_SIZE / 2, BLUR_SIZE / 2);
+        ctx.rotate(angle);
+        ctx.drawImage(copy, -BLUR_SIZE / 2, -BLUR_SIZE / 2);
+        ctx.restore();
+      }
+    };
+    image.src = cover;
+    return () => { image.onload = null; };
+  }, [cover]);
+  return <canvas ref={canvas} width={BLUR_SIZE} height={BLUR_SIZE} data-on={on} className="skin-blur absolute inset-0 w-full h-full" />;
+}
+
+/** A compact disc on its spindle, in a steel rim. Only the print turns: edge, hub and light are still. */
+export function Disc({ cover, on, played = 0, still = false }: { cover: SkinProps['cover']; on: boolean; played?: number; still?: boolean }) {
+  const id = useId();
+  // In whole steps, so the speed isn't touched several times per second
+  const rate = Math.round(discRpm(played) / 5) * 5 / 60;
   return (
-    <div className="skin-disc-hole absolute inset-0 rounded-full">
-      <Spin on={on} seconds={0.4}>
-        <Layer size={200}>
-          <circle cx={100} cy={100} r={99} fill="#cfd4dc" />
-          <CoverShape cover={cover} x={4} y={4} width={192} shape={<circle cx={100} cy={100} r={96} />} />
-          <circle cx={100} cy={100} r={33} fill="#e2e8f0" fillOpacity={0.85} />
-          <circle cx={100} cy={100} r={24} fill="none" stroke="#94a3b8" strokeWidth={1.5} />
-        </Layer>
-      </Spin>
-      <div className="skin-cd-shine absolute inset-0 rounded-full" />
+    <div className="absolute inset-0 rounded-full disc-shadow">
+      <Round className="inset-[1.5%]">
+        <Spin on={on} seconds={1} rate={rate} ramp={1100}>
+          <Layer size={200}><CoverShape cover={cover} x={0} y={0} width={200} shape={<rect width={200} height={200} />} /></Layer>
+        </Spin>
+        {cover && !still && <MotionBlur cover={cover} on={on} />}
+        <div className="skin-cd-shine absolute inset-0" />
+      </Round>
+      {/* The bare plastic around the hub, with the colours of the light */}
+      <div className="disc-hologram absolute inset-[30.75%] rounded-full" />
+      <Layer size={200}>
+        <linearGradient id={`${id}rim`} x1="0" y1="0" x2="0.6" y2="1">
+          <stop offset="0" stopColor="#aeb3ba" /><stop offset="0.35" stopColor="#5d6269" />
+          <stop offset="0.7" stopColor="#90959c" /><stop offset="1" stopColor="#4b4f55" />
+        </linearGradient>
+        <radialGradient id={`${id}hub`} cx="0.4" cy="0.3" r="0.9">
+          <stop offset="0" stopColor="#2c2e32" /><stop offset="0.6" stopColor="#141517" /><stop offset="1" stopColor="#060607" />
+        </radialGradient>
+        <radialGradient id={`${id}ball`} cx="0.35" cy="0.3" r="0.8">
+          <stop offset="0" stopColor="#ffffff" /><stop offset="0.6" stopColor="#c4c7cb" /><stop offset="1" stopColor="#6f7378" />
+        </radialGradient>
+        <circle cx={100} cy={100} r={97.8} fill="none" stroke={`url(#${id}rim)`} strokeWidth={2.6} />
+        <circle cx={100} cy={100} r={96.3} fill="none" stroke="#0b0c0d" strokeOpacity={0.7} strokeWidth={0.8} />
+        <circle cx={100} cy={100} r={30} fill={`url(#${id}hub)`} stroke="#000000" strokeWidth={1} />
+        <circle cx={100} cy={100} r={27.5} fill="none" stroke="#ffffff" strokeOpacity={0.1} strokeWidth={0.7} />
+        <circle cx={100} cy={100} r={12} fill={`url(#${id}hub)`} stroke="#000000" strokeWidth={1.4} />
+        <circle cx={100} cy={100} r={2.8} fill={`url(#${id}ball)`} />
+        {[0, 120, 240].map((angle) => <circle key={angle} cx={100} cy={91} r={2.2} fill={`url(#${id}ball)`} transform={`rotate(${angle} 100 100)`} />)}
+      </Layer>
     </div>
   );
 }
@@ -151,22 +245,18 @@ function Sleeve({ cover, isPlaying }: SkinProps) {
   );
 }
 
-function PortableCd({ cover, title, isPlaying, position }: SkinProps) {
+function PortableCd({ cover, title, isPlaying, position, still }: SkinProps) {
   return (
     <>
       <Layer>
-        <rect x={6} y={6} width={388} height={388} rx={90} fill="#8b94a3" />
-        <rect x={14} y={14} width={372} height={372} rx={82} fill="#c3cad5" />
-        <circle cx={200} cy={176} r={152} fill="#1f2430" />
+        <rect x={6} y={6} width={388} height={388} rx={90} fill="#0c0c0e" />
+        <rect x={12} y={12} width={376} height={376} rx={84} fill="#2b2c30" />
+        <circle cx={200} cy={176} r={152} fill="#151618" />
         <rect x={92} y={340} width={216} height={34} rx={8} fill="#9fb59a" />
         <text x={102} y={363} fontSize={17} fontFamily="monospace" fill="#1c2b1b">{formatDuration(position)}</text>
         <text x={298} y={362} fontSize={13} fontFamily="monospace" textAnchor="end" fill="#1c2b1b">{clip(title, 15)}</text>
       </Layer>
-      <Box cx={50} cy={44} width={70}><Disc cover={cover} on={isPlaying} /></Box>
-      <Layer>
-        <circle cx={200} cy={176} r={13} fill="#4b5563" />
-        <path d="M78 108 A140 140 0 0 1 176 38" fill="none" stroke="#ffffff" strokeOpacity={0.35} strokeWidth={9} strokeLinecap="round" />
-      </Layer>
+      <Box cx={50} cy={44} width={70}><Disc cover={cover} on={isPlaying} still={still} /></Box>
     </>
   );
 }
@@ -299,14 +389,14 @@ function ReelToReel({ cover, title, artist, isPlaying, position, duration }: Ski
   );
 }
 
-function MiniDisc({ cover, title, artist, isPlaying }: SkinProps) {
+function MiniDisc({ cover, title, artist, isPlaying, still }: SkinProps) {
   return (
     <>
       <Layer className="drop-shadow-2xl">
         <path d="M40 24 H360 Q376 24 376 40 V360 Q376 376 360 376 H64 L24 336 V40 Q24 24 40 24 Z" fill="var(--color-emerald-600)" fillOpacity={0.55} />
         <circle cx={200} cy={176} r={140} fill="#0b0c0f" fillOpacity={0.45} />
       </Layer>
-      <Box cx={50} cy={44} width={66}><Disc cover={cover} on={isPlaying} /></Box>
+      <Box cx={50} cy={44} width={66}><Disc cover={cover} on={isPlaying} still={still} /></Box>
       <Layer>
         <rect x={40} y={312} width={250} height={52} rx={5} fill="#faf7ee" />
         <text x={50} y={334} fontSize={16} fontWeight={700} fill="#1f2937">{clip(title, 27)}</text>
@@ -507,7 +597,7 @@ const RENDERERS: Record<SkinId, (props: SkinProps) => ReactNode> = {
   turntable: Turntable,
   sleeve: Sleeve,
   picture: ({ cover, isPlaying }) => <Record cover={cover} on={isPlaying} picture />,
-  cd: ({ cover, isPlaying }) => <Disc cover={cover} on={isPlaying} />,
+  cd: ({ cover, isPlaying, still }) => <Disc cover={cover} on={isPlaying} still={still} />,
   discman: PortableCd,
   cassette: Cassette,
   boombox: Boombox,
