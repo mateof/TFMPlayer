@@ -21,7 +21,7 @@ export interface SkinProps {
 // Every skin fills a square. What spins is an HTML layer of its own (an SVG
 // group would be repainted on every frame), drawn on a 200x200 or 400x400 SVG.
 
-function Layer({ children, size = 400, className = '', style }: { children: ReactNode; size?: number; className?: string; style?: CSSProperties }) {
+export function Layer({ children, size = 400, className = '', style }: { children: ReactNode; size?: number; className?: string; style?: CSSProperties }) {
   return (
     <svg viewBox={`0 0 ${size} ${size}`} className={`absolute inset-0 w-full h-full ${className}`} style={style} aria-hidden>
       {children}
@@ -30,7 +30,7 @@ function Layer({ children, size = 400, className = '', style }: { children: Reac
 }
 
 /** Square box placed by its centre and width, in % of the skin. */
-function Box({ cx, cy, width, className = '', style, children }: { cx: number; cy: number; width: number; className?: string; style?: CSSProperties; children?: ReactNode }) {
+export function Box({ cx, cy, width, className = '', style, children }: { cx: number; cy: number; width: number; className?: string; style?: CSSProperties; children?: ReactNode }) {
   return (
     <div
       className={`absolute aspect-square ${className}`}
@@ -41,7 +41,7 @@ function Box({ cx, cy, width, className = '', style, children }: { cx: number; c
   );
 }
 
-function Spin({ on, seconds, children }: { on: boolean; seconds: number; children: ReactNode }) {
+export function Spin({ on, seconds, children }: { on: boolean; seconds: number; children: ReactNode }) {
   return (
     <div className="skin-spin absolute inset-0" data-on={on} style={{ animationDuration: `${seconds}s` }}>
       {children}
@@ -50,7 +50,7 @@ function Spin({ on, seconds, children }: { on: boolean; seconds: number; childre
 }
 
 /** The cover cut to a shape, or a note on the accent colour when there is none. */
-function CoverShape({ cover, x, y, width, height = width, shape }: { cover: SkinProps['cover']; x: number; y: number; width: number; height?: number; shape: ReactNode }) {
+export function CoverShape({ cover, x, y, width, height = width, shape }: { cover: SkinProps['cover']; x: number; y: number; width: number; height?: number; shape: ReactNode }) {
   const id = useId();
   const note = Math.min(width, height) * 0.4;
   return (
@@ -72,7 +72,7 @@ function CoverShape({ cover, x, y, width, height = width, shape }: { cover: Skin
 
 const GROOVES = Array.from({ length: 18 }, (_, i) => 41 + i * 3.2);
 
-function Record({ cover, on, picture = false }: { cover: SkinProps['cover']; on: boolean; picture?: boolean }) {
+export function Record({ cover, on, picture = false }: { cover: SkinProps['cover']; on: boolean; picture?: boolean }) {
   return (
     <>
       <Spin on={on} seconds={1.8}>
@@ -93,7 +93,7 @@ function Record({ cover, on, picture = false }: { cover: SkinProps['cover']; on:
   );
 }
 
-function Disc({ cover, on }: { cover: SkinProps['cover']; on: boolean }) {
+export function Disc({ cover, on }: { cover: SkinProps['cover']; on: boolean }) {
   return (
     <div className="skin-disc-hole absolute inset-0 rounded-full">
       <Spin on={on} seconds={1.6}>
@@ -109,19 +109,22 @@ function Disc({ cover, on }: { cover: SkinProps['cover']; on: boolean }) {
   );
 }
 
-function Turntable({ cover, isPlaying, position, duration }: SkinProps) {
+type ArtProps = Pick<SkinProps, 'cover' | 'title' | 'artist' | 'isPlaying' | 'position' | 'duration'>;
+
+/** `bare`: without its box, when the whole player is the turntable. */
+export function Turntable({ cover, isPlaying, position, duration, bare = false }: ArtProps & { bare?: boolean }) {
   const angle = tonearmAngle(playedRatio(position, duration), isPlaying);
   return (
     <>
       <Layer>
-        <rect width={400} height={400} rx={22} fill="#5b3a22" />
-        <rect x={8} y={8} width={384} height={384} rx={16} fill="#2a2b30" />
+        {!bare && <rect width={400} height={400} rx={22} fill="#5b3a22" />}
+        {!bare && <rect x={8} y={8} width={384} height={384} rx={16} fill="#2a2b30" />}
         <circle cx={176} cy={196} r={166} fill="#17181b" />
         <circle cx={352} cy={60} r={30} fill="#3f4148" />
         <circle cx={40} cy={366} r={11} fill="#3f4148" />
         <circle cx={40} cy={366} r={4} fill={isPlaying ? 'var(--color-emerald-400)' : '#17181b'} />
-        <rect x={360} y={250} width={8} height={100} rx={4} fill="#17181b" />
-        <rect x={354} y={294} width={20} height={12} rx={3} fill="#9ca3af" />
+        {!bare && <rect x={360} y={250} width={8} height={100} rx={4} fill="#17181b" />}
+        {!bare && <rect x={354} y={294} width={20} height={12} rx={3} fill="#9ca3af" />}
       </Layer>
       <Box cx={44} cy={49} width={78}><Record cover={cover} on={isPlaying} /></Box>
       <div className="skin-arm absolute inset-0" style={{ transformOrigin: '88% 15%', transform: `rotate(${angle}deg)` }}>
@@ -184,7 +187,7 @@ function ReelHub({ cx, cy, width, on }: { cx: number; cy: number; width: number;
   );
 }
 
-function Cassette({ cover, title, artist, isPlaying, position, duration }: SkinProps) {
+export function Cassette({ cover, title, artist, isPlaying, position, duration }: ArtProps) {
   const id = useId();
   const played = playedRatio(position, duration);
   return (
@@ -213,9 +216,9 @@ function Cassette({ cover, title, artist, isPlaying, position, duration }: SkinP
   );
 }
 
-function Speaker({ cx, on }: { cx: number; on: boolean }) {
+export function Speaker({ cx, cy = 61, width = 32, on }: { cx: number; cy?: number; width?: number; on: boolean }) {
   return (
-    <Box cx={cx} cy={61} width={32}>
+    <Box cx={cx} cy={cy} width={width}>
       <Layer size={200}>
         <circle cx={100} cy={100} r={98} fill="#9ca3af" />
         <circle cx={100} cy={100} r={90} fill="#15161a" />
@@ -255,9 +258,9 @@ function Boombox({ cover, title, isPlaying, position, duration }: SkinProps) {
   );
 }
 
-function BigReel({ cx, on, share }: { cx: number; on: boolean; share: number }) {
+export function BigReel({ cx, cy = 30, width = 46, on, share }: { cx: number; cy?: number; width?: number; on: boolean; share: number }) {
   return (
-    <Box cx={cx} cy={30} width={46}>
+    <Box cx={cx} cy={cy} width={width}>
       <Spin on={on} seconds={4}>
         <Layer size={200}>
           <circle cx={100} cy={100} r={tapeRadius(share, 42, 92)} fill="#4a2f1f" />
@@ -370,16 +373,15 @@ function MeterFace({ x }: { x: number }) {
   );
 }
 
-function HiFi({ cover, title, artist, isPlaying, still }: SkinProps) {
-  const { low, high } = useNeedles(isPlaying && !still);
+/** Two needle meters across the top of a 400x400 square. */
+function MeterLayers({ active }: { active: boolean }) {
+  const { low, high } = useNeedles(active);
   const needle = (x: number) => (
     <Layer><rect x={x - 1.5} y={62} width={3} height={90} fill="#1f2937" /></Layer>
   );
   return (
     <>
       <Layer>
-        <rect width={400} height={400} rx={18} fill="#16171b" />
-        <rect x={8} y={8} width={384} height={384} rx={12} fill="#2b2d34" />
         <MeterFace x={20} />
         <MeterFace x={208} />
       </Layer>
@@ -387,6 +389,31 @@ function HiFi({ cover, title, artist, isPlaying, still }: SkinProps) {
       <div ref={high} className="absolute inset-0" style={{ transformOrigin: '73.5% 38%', transform: `rotate(${NEEDLE_REST}deg)` }}>{needle(294)}</div>
       <Layer>
         {[20, 208].map((x) => <path key={x} d={`M${x} 144 H${x + 172} V158 H${x} Z`} fill="#16171b" />)}
+      </Layer>
+    </>
+  );
+}
+
+/** The meters alone, as wide as their parent. */
+export function Meters({ active }: { active: boolean }) {
+  return (
+    <div className="relative w-full overflow-hidden rounded-md" style={{ aspectRatio: '360 / 124' }} aria-hidden>
+      <div className="absolute aspect-square" style={{ width: '111.11%', left: '-5.56%', top: '-27.42%' }}>
+        <MeterLayers active={active} />
+      </div>
+    </div>
+  );
+}
+
+function HiFi({ cover, title, artist, isPlaying, still }: SkinProps) {
+  return (
+    <>
+      <Layer>
+        <rect width={400} height={400} rx={18} fill="#16171b" />
+        <rect x={8} y={8} width={384} height={384} rx={12} fill="#2b2d34" />
+      </Layer>
+      <MeterLayers active={isPlaying && !still} />
+      <Layer>
         <CoverShape cover={cover} x={20} y={180} width={196} shape={<rect x={20} y={180} width={196} height={196} rx={6} />} />
         <rect x={228} y={180} width={152} height={70} rx={6} fill="#071a14" />
         <text x={238} y={208} fontSize={15} fontWeight={700} fill="var(--color-emerald-400)">{clip(title, 16)}</text>

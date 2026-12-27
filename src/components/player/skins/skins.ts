@@ -61,3 +61,21 @@ export function tonearmAngle(ratio: number, isPlaying: boolean): number {
 export function tapeRadius(share: number, empty: number, full: number): number {
   return Math.sqrt(empty ** 2 + (full ** 2 - empty ** 2) * share);
 }
+
+/** Clockwise degrees from the top of a box to a point, 0 to 360. */
+export function angleAt(x: number, y: number, box: { left: number; top: number; width: number; height: number }): number {
+  const degrees = (Math.atan2(x - box.left - box.width / 2, box.top + box.height / 2 - y) * 180) / Math.PI;
+  return (degrees + 360) % 360;
+}
+
+/** Turn between two angles by the shortest way, -180 to 180. */
+export function turnBy(from: number, to: number): number {
+  return ((to - from + 540) % 360) - 180;
+}
+
+/** Share of a ring at an angle. Dragging over the top stops at the end instead of jumping to the other one. */
+export function ringValue(angle: number, last: number | null): number {
+  const value = angle / 360;
+  if (last !== null && Math.abs(value - last) > 0.5) return last > 0.5 ? 1 : 0;
+  return value;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { missingTranslations } from '@/i18n';
-import { clip, playedRatio, resolveSkin, SKINS, tapeRadius, tonearmAngle, trackNumber } from './skins';
+import { clip, playedRatio, resolveSkin, SKINS, tapeRadius, tonearmAngle, trackNumber, angleAt, ringValue, turnBy } from './skins';
 
 describe('player skins', () => {
   it('has every name translated (t(variable) is invisible to the i18n test)', () => {
@@ -28,6 +28,21 @@ describe('player skins', () => {
     expect(trackNumber('turntable', 99, 2000)).toBe('100');
     expect(trackNumber('cd', 4, 12)).toBe('05');
     expect(trackNumber('cover', 4, 12)).toBe('5');
+  });
+
+  it('reads the angle of a finger on a wheel', () => {
+    const box = { left: 0, top: 0, width: 100, height: 100 };
+    expect(angleAt(50, 0, box)).toBe(0);
+    expect(angleAt(100, 50, box)).toBe(90);
+    expect(angleAt(0, 50, box)).toBe(270);
+    expect(turnBy(350, 10)).toBe(20);
+    expect(turnBy(10, 350)).toBe(-20);
+  });
+
+  it('does not jump from the end to the start of a seek ring', () => {
+    expect(ringValue(90, null)).toBe(0.25);
+    expect(ringValue(5, 0.98)).toBe(1);
+    expect(ringValue(355, 0.02)).toBe(0);
   });
 
   it('shortens long titles', () => {

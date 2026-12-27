@@ -58,7 +58,10 @@ desde el navegador).
 - **Skins del reproductor**: tocadiscos con brazo que avanza con la canción, vinilo con funda,
   vinilo ilustrado, CD, discman, casete, radiocasete, magnetófono de bobinas, MiniDisc, equipo
   hi-fi con agujas que siguen la música, reproductor de bolsillo, foto instantánea y halo. Cada
-  una viste el reproductor entero: fondo, colores, letra, botones y cola de pistas. Se eligen con el botón del disco en el reproductor o en Ajustes → Apariencia.
+  una es un aparato a pantalla completa con los controles integrados: la rueda del reproductor
+  de bolsillo cambia el volumen al girarla, el dial del radiocasete busca en la canción, el aro
+  del CD marca el progreso... La cola se abre dentro del propio aparato. Se eligen con el botón
+  del disco en el reproductor o en Ajustes → Apariencia.
 - Ecualizador de 10 bandas, refuerzo de graves, amplitud estéreo y nivelación de volumen.
 - Interfaz en **español** (por defecto) e inglés.
 

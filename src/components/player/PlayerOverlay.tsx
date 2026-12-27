@@ -35,6 +35,7 @@ import { audioPlayer } from '@/services/audio/AudioPlayerService';
 import { cacheService } from '@/services/cache/CacheService';
 import { AudioEqualizer } from './AudioEqualizer';
 import { PlayerSkin } from './skins/PlayerSkin';
+import { DeviceFace } from './skins/DeviceFace';
 import { SkinPickerDialog } from './skins/SkinPicker';
 import { resolveSkin, showsAmbient } from './skins/skins';
 import { QueueList } from './QueueList';
@@ -426,6 +427,128 @@ export function PlayerOverlay() {
       duration={duration}
     />
   );
+  const details = showEqualizer ? (
+    // Equalizer view
+    <AudioEqualizer isPlaying={isPlaying} />
+  ) : loadingMetadata ? (
+    <div className="flex flex-col items-center justify-center h-full p-5">
+      <Loader2 className="w-8 h-8 text-emerald-400 animate-spin" />
+      <p className="text-slate-400 text-sm mt-2">{t('Loading metadata...')}</p>
+    </div>
+  ) : metadata ? (
+    <div data-no-dismiss className="space-y-3 text-sm p-5 overflow-y-auto h-full">
+      <h3 className="text-emerald-400 font-semibold text-base mb-4">{t('Track info')}</h3>
+
+      {/* Tags section */}
+      {(metadata.title || metadata.artist || metadata.album) && (
+        <div className="space-y-2 pb-3 border-b border-slate-600">
+          {metadata.title && (
+            <MetadataRow label={t('Title')} value={metadata.title} />
+          )}
+          {metadata.artist && (
+            <MetadataRow label={t('Artist')} value={metadata.artist} />
+          )}
+          {metadata.album && (
+            <MetadataRow label={t('Album')} value={metadata.album} />
+          )}
+          {metadata.year && (
+            <MetadataRow label={t('Year')} value={metadata.year.toString()} />
+          )}
+          {metadata.genre && metadata.genre.length > 0 && (
+            <MetadataRow label={t('Genre')} value={metadata.genre.join(', ')} />
+          )}
+          {metadata.track?.no && (
+            <MetadataRow
+              label={t('Track')}
+              value={metadata.track.of ? `${metadata.track.no}/${metadata.track.of}` : metadata.track.no.toString()}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Technical section */}
+      <div className="space-y-2 pt-1">
+        <h4 className="text-slate-400 text-xs uppercase">{t('Technical')}</h4>
+        {metadata.format && (
+          <MetadataRow label={t('Format')} value={metadata.format.toUpperCase()} />
+        )}
+        {metadata.codec && (
+          <MetadataRow label={t('Codec')} value={metadata.codec} />
+        )}
+        {metadata.bitrate && (
+          <MetadataRow label={t('Bitrate')} value={`${metadata.bitrate} kbps`} />
+        )}
+        {metadata.sampleRate && (
+          <MetadataRow label={t('Sample rate')} value={`${metadata.sampleRate} Hz`} />
+        )}
+        {metadata.channels && (
+          <MetadataRow label={t('Channels')} value={metadata.channels === 2 ? t('Stereo') : metadata.channels === 1 ? t('Mono') : `${metadata.channels}`} />
+        )}
+        {metadata.bitsPerSample && (
+          <MetadataRow label={t('Bit depth')} value={`${metadata.bitsPerSample} bit`} />
+        )}
+        {metadata.duration && (
+          <MetadataRow label={t('Duration')} value={formatDuration(metadata.duration)} />
+        )}
+        {metadata.fileSize && (
+          <MetadataRow label={t('Size')} value={formatFileSize(metadata.fileSize)} />
+        )}
+      </div>
+    </div>
+  ) : (
+    <div className="flex flex-col items-center justify-center h-full text-slate-400 p-5">
+      <Music className="w-12 h-12 mb-2 opacity-50" />
+      <p className="text-sm">{t('No metadata available')}</p>
+    </div>
+  );
+
+  const openPanel = (panel: 'queue' | 'details' | null) => {
+    setShowQueue(panel === 'queue');
+    setIsFlipped(panel === 'details');
+  };
+  /** The skins that are a whole device (all but the plain cover), with the controls built in. */
+  const device = (bar: React.ReactNode, panel: React.ReactNode, chips: string[]) => skin !== 'cover' && (
+    <DeviceFace
+      skin={skin}
+      track={currentTrack}
+      cover={cover}
+      title={currentTrack.title || currentTrack.fileName}
+      artist={currentTrack.artist || t('Unknown artist')}
+      place={(currentTrack.isLocalFile ? t('Local files') : currentTrack.channelName) ?? ''}
+      chips={chips}
+      index={currentIndex}
+      total={queue.length}
+      isPlaying={isPlaying}
+      isLoading={isLoading}
+      position={shownPosition}
+      duration={duration}
+      ranges={getPreloadedRanges(bufferedRanges, cachedPercent, duration)}
+      seekInput={seekBar.inputProps}
+      volume={volume}
+      setVolume={setVolume}
+      toggleMute={toggleMute}
+      shuffle={shuffle}
+      toggleShuffle={toggleShuffle}
+      repeatMode={repeatMode}
+      cycleRepeatMode={cycleRepeatMode}
+      previous={previous}
+      next={() => next()}
+      togglePlayPause={togglePlayPause}
+      skip={skipButtonsEnabled ? {
+        back: skipBackSeconds,
+        forward: skipForwardSeconds,
+        by: (seconds) => seek(Math.max(0, position + seconds))
+      } : null}
+      showQueue={() => (isDesktop ? setDesktopTab('queue') : openPanel(showQueue ? null : 'queue'))}
+      showInfo={() => {
+        if (isDesktop) setDesktopTab('details');
+        else if (!isSwiping) openPanel(isFlipped ? null : 'details');
+      }}
+      bar={bar}
+      panel={panel}
+      swipe={{ handlers: isDesktop ? {} : cardSwipeHandlers, style: getCardTransform() }}
+    />
+  );
   const ambient = ambientBackground && cover && showsAmbient(skin);
   const skinPicker = showSkinPicker && <SkinPickerDialog cover={cover} onClose={() => setShowSkinPicker(false)} />;
 
@@ -477,7 +600,8 @@ export function PlayerOverlay() {
               {queue.length > 1 && <span className="text-slate-500"> · {t('{n} of {total}', { n: currentIndex + 1, total: queue.length })}</span>}
             </p>
           </div>
-          <FavoriteButton track={currentTrack} size="lg" />
+          {/* The devices have their own heart, beside the title */}
+          {skin === 'cover' && <FavoriteButton track={currentTrack} size="lg" />}
           <PlaybackRateButton size="lg" />
           <SleepTimerButton size="lg" />
           <button
@@ -500,7 +624,7 @@ export function PlayerOverlay() {
 
         <div className="relative flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_minmax(22rem,0.75fr)] 2xl:grid-cols-[minmax(0,1fr)_minmax(26rem,0.7fr)] gap-10 px-10 pb-8">
           {/* Left: artwork and controls */}
-          <section className="min-h-0 flex flex-col items-center justify-center gap-6" aria-label={t('Player')}>
+          {device(null, null, techChips) || <section className="min-h-0 flex flex-col items-center justify-center gap-6" aria-label={t('Player')}>
             <div className="relative w-full max-w-[min(50vh,32rem)] aspect-square">{artwork}</div>
 
             <div data-part="info" className="w-full max-w-2xl text-center">
@@ -614,7 +738,7 @@ export function PlayerOverlay() {
               </button>
               <input type="range" min={0} max={1} step={0.01} value={volume} onChange={handleVolumeChange} aria-label={t('Volume')} className="flex-1" />
             </div>
-          </section>
+          </section>}
 
           {/* Right: queue / details / visualizer */}
           <section data-part="panel" className="min-h-0 flex flex-col rounded-3xl bg-white/[0.06] backdrop-blur-xl ring-1 ring-white/10 overflow-hidden">
@@ -690,6 +814,56 @@ export function PlayerOverlay() {
         <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 bg-slate-600 rounded-full" />
       )}
 
+      {device(
+        <div className="face-bar flex items-center justify-between">
+          <button onClick={handleClose} className="p-2 text-slate-300" aria-label={t('Minimize player (Esc)')}>
+            <ChevronDown className="w-6 h-6" aria-hidden />
+          </button>
+          <PlaybackRateButton />
+          <SleepTimerButton />
+          <button
+            onClick={() => {
+              openPanel(showEqualizer ? null : 'details');
+              toggleEqualizer();
+            }}
+            aria-pressed={showEqualizer}
+            aria-label={t('Visualizer')}
+            className={`p-2 ${showEqualizer ? 'text-emerald-400' : 'text-slate-300'}`}
+          >
+            <Activity className="w-5 h-5" aria-hidden />
+          </button>
+          <button onClick={() => setShowPlaylistPicker(true)} className="p-2 text-slate-300" aria-label={t('Add to playlist')}>
+            <Plus className="w-5 h-5" aria-hidden />
+          </button>
+          <button onClick={() => setShowSkinPicker(true)} className="p-2 text-slate-300" aria-label={t('Player skin')}>
+            <Disc3 className="w-5 h-5" aria-hidden />
+          </button>
+          <button
+            onClick={() => openPanel(showQueue ? null : 'queue')}
+            aria-pressed={showQueue}
+            aria-label={t('Queue')}
+            className={`p-2 ${showQueue ? 'text-emerald-400' : 'text-slate-300'}`}
+          >
+            <ListMusic className="w-5 h-5" aria-hidden />
+          </button>
+        </div>,
+        (showQueue || isFlipped) && (
+          <div data-part="panel" className="flex-1 min-h-0 flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between pl-4 pr-1 shrink-0">
+              <p className="text-sm text-slate-300">
+                {showQueue ? `${t('Queue')} · ${t('{count} tracks', { count: queue.length })}` : showEqualizer ? t('Visualizer') : t('Details')}
+              </p>
+              <button onClick={() => openPanel(null)} className="p-2 text-slate-300" aria-label={t('Close')}>
+                <X className="w-5 h-5" aria-hidden />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 flex flex-col px-2 pb-2">
+              {showQueue ? <QueueList coverArts={coverArts} active={showQueue} /> : <div className="flex-1 min-h-0">{details}</div>}
+            </div>
+          </div>
+        ),
+        []
+      ) || <>
       {/* Header */}
       <header className="flex items-center justify-between p-4 pt-5">
         {showQueue ? (
@@ -752,7 +926,7 @@ export function PlayerOverlay() {
       </header>
 
       {showQueue ? (
-        <div data-part="panel" className={`flex-1 min-h-0 flex flex-col px-2 ${skin === 'cover' ? '' : 'mx-3 mb-3 py-2'}`}>
+        <div data-part="panel" className="flex-1 min-h-0 flex flex-col px-2">
           <QueueList coverArts={coverArts} active={showQueue} />
         </div>
       ) : (
@@ -791,8 +965,8 @@ export function PlayerOverlay() {
                   style={{ backfaceVisibility: 'hidden' }}
                 >
                   {artwork}
-                  {/* Swipe hints: over the plain cover only, they would hide parts of a skin */}
-                  {skin === 'cover' && queue.length > 1 && (
+                  {/* Swipe hints */}
+                  {queue.length > 1 && (
                     <>
                       <div className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400/50">
                         <SkipBack className="w-6 h-6" />
@@ -803,11 +977,11 @@ export function PlayerOverlay() {
                     </>
                   )}
                   {/* Tap hint */}
-                  {skin === 'cover' && <div className="absolute bottom-3 left-0 right-0 text-center">
+                  <div className="absolute bottom-3 left-0 right-0 text-center">
                     <span className="text-xs text-slate-400 bg-slate-800/80 px-3 py-1 rounded-full">
                       {showEqualizer ? t('Tap for visualizer') : t('Tap for details')}
                     </span>
-                  </div>}
+                  </div>
                 </div>
 
                 {/* Back - Equalizer or Metadata */}
@@ -819,80 +993,7 @@ export function PlayerOverlay() {
                     transform: 'rotateY(180deg)'
                   }}
                 >
-                  {showEqualizer ? (
-                    // Equalizer view
-                    <AudioEqualizer isPlaying={isPlaying} />
-                  ) : loadingMetadata ? (
-                    <div className="flex flex-col items-center justify-center h-full p-5">
-                      <Loader2 className="w-8 h-8 text-emerald-400 animate-spin" />
-                      <p className="text-slate-400 text-sm mt-2">{t('Loading metadata...')}</p>
-                    </div>
-                  ) : metadata ? (
-                    <div data-no-dismiss className="space-y-3 text-sm p-5 overflow-y-auto h-full">
-                      <h3 className="text-emerald-400 font-semibold text-base mb-4">{t('Track info')}</h3>
-
-                      {/* Tags section */}
-                      {(metadata.title || metadata.artist || metadata.album) && (
-                        <div className="space-y-2 pb-3 border-b border-slate-600">
-                          {metadata.title && (
-                            <MetadataRow label={t('Title')} value={metadata.title} />
-                          )}
-                          {metadata.artist && (
-                            <MetadataRow label={t('Artist')} value={metadata.artist} />
-                          )}
-                          {metadata.album && (
-                            <MetadataRow label={t('Album')} value={metadata.album} />
-                          )}
-                          {metadata.year && (
-                            <MetadataRow label={t('Year')} value={metadata.year.toString()} />
-                          )}
-                          {metadata.genre && metadata.genre.length > 0 && (
-                            <MetadataRow label={t('Genre')} value={metadata.genre.join(', ')} />
-                          )}
-                          {metadata.track?.no && (
-                            <MetadataRow
-                              label={t('Track')}
-                              value={metadata.track.of ? `${metadata.track.no}/${metadata.track.of}` : metadata.track.no.toString()}
-                            />
-                          )}
-                        </div>
-                      )}
-
-                      {/* Technical section */}
-                      <div className="space-y-2 pt-1">
-                        <h4 className="text-slate-400 text-xs uppercase">{t('Technical')}</h4>
-                        {metadata.format && (
-                          <MetadataRow label={t('Format')} value={metadata.format.toUpperCase()} />
-                        )}
-                        {metadata.codec && (
-                          <MetadataRow label={t('Codec')} value={metadata.codec} />
-                        )}
-                        {metadata.bitrate && (
-                          <MetadataRow label={t('Bitrate')} value={`${metadata.bitrate} kbps`} />
-                        )}
-                        {metadata.sampleRate && (
-                          <MetadataRow label={t('Sample rate')} value={`${metadata.sampleRate} Hz`} />
-                        )}
-                        {metadata.channels && (
-                          <MetadataRow label={t('Channels')} value={metadata.channels === 2 ? t('Stereo') : metadata.channels === 1 ? t('Mono') : `${metadata.channels}`} />
-                        )}
-                        {metadata.bitsPerSample && (
-                          <MetadataRow label={t('Bit depth')} value={`${metadata.bitsPerSample} bit`} />
-                        )}
-                        {metadata.duration && (
-                          <MetadataRow label={t('Duration')} value={formatDuration(metadata.duration)} />
-                        )}
-                        {metadata.fileSize && (
-                          <MetadataRow label={t('Size')} value={formatFileSize(metadata.fileSize)} />
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center h-full text-slate-400 p-5">
-                      <Music className="w-12 h-12 mb-2 opacity-50" />
-                      <p className="text-sm">{t('No metadata available')}</p>
-                    </div>
-                  )}
+                  {details}
                 </div>
               </div>
             </div>
@@ -1046,6 +1147,7 @@ export function PlayerOverlay() {
           </div>
         </>
       )}
+      </>}
 
       {skinPicker}
 

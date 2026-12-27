@@ -194,7 +194,6 @@
 .skin-shell[data-skin='boombox'] {
   --sk-key-radius: 4px;
   [data-part='panel'] { border: 5px solid #7d8492; }
-  [data-part='info'] { background: #f5e6b8; border-radius: 6px; padding: 0.5rem 1rem; box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.35); }
 }
 
 /* ---- Reel-to-reel: studio rack with wooden sides ---- */
@@ -251,12 +250,6 @@
 .skin-shell[data-skin='pocket'] {
   --sk-radius: 8px;
   [data-part='panel'] { border: 5px solid #14171d; }
-  [data-part='controls'] {
-    background: #ffffff;
-    border-radius: 9999px;
-    box-shadow: 0 2px 10px rgb(0 0 0 / 0.18), inset 0 0 0 1px #cbd0d8;
-  }
-  [data-part='play'] { box-shadow: inset 0 0 0 1px #c3c9d2; }
 }
 
 /* ---- Instant photo: a cork board with notes ---- */
