@@ -1,0 +1,221 @@
+/* Devices that fill the full player. Colours come from skin-themes.css. */
+.face {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 36rem;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.5rem, 1.6vh, 1rem);
+  padding: 0.75rem 1.25rem 1.25rem;
+}
+/* With the queue open the room is for the queue */
+.face[data-open='true'] .face-extra { display: none; }
+
+.face-stage {
+  container-type: size;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+
+/* Drawings let the touches through to the artwork below */
+.face-stage :is(svg, .skin-arm, .skin-spin, .skin-rise) { pointer-events: none; }
+
+.face-row { display: flex; align-items: center; justify-content: space-between; }
+.face-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 4.5rem;
+  height: 3rem;
+}
+.face-key:not(.text-emerald-400) { color: var(--color-slate-200); }
+.face-play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 4.25rem;
+  height: 4.25rem;
+  transition: transform 0.15s;
+  &:disabled { opacity: 0.6; }
+  > svg { width: 46%; height: 46%; }
+}
+.face-hub { width: 100%; height: 100%; border-radius: 50% !important; }
+.face :is(button, input, [role='slider']):focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
+.face .peer:focus-visible + .face-ring { outline: 2px solid var(--sk-accent); border-radius: 50%; }
+
+/* ---- Seek bar ---- */
+.face-seek { position: relative; display: flex; align-items: center; min-height: 1.75rem; }
+.face-track {
+  position: absolute;
+  inset-inline: 0;
+  height: var(--seek-height, 5px);
+  border-radius: var(--seek-radius, 99px);
+  background: var(--color-slate-700);
+  overflow: hidden;
+  pointer-events: none;
+}
+.face-loaded { position: absolute; inset-block: 0; background: color-mix(in srgb, var(--sk-ink) 22%, transparent); }
+.face-played { position: absolute; inset-block: 0; left: 0; background: var(--sk-accent); }
+
+/* ---- Pieces that several devices share ---- */
+.face-lcd { padding: 0.5rem 0.75rem; flex: none; }
+.face-knob { flex: none; text-align: center; font-size: 10px; color: var(--color-slate-300); }
+.face-knob-cap {
+  position: relative;
+  width: 5.5rem;
+  height: 5.5rem;
+  margin-bottom: 0.25rem;
+  border-radius: 50%;
+  cursor: grab;
+  background: conic-gradient(#d5d9df, #878d98, #d5d9df, #878d98, #d5d9df);
+  border: 6px solid #16171b;
+  box-shadow: 0 5px 12px rgb(0 0 0 / 0.5);
+  i { position: absolute; top: 6%; left: calc(50% - 2px); width: 4px; height: 26%; border-radius: 2px; background: #16171b; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skin-rise { transition: top 0.6s ease-out; }
+}
+
+/* ---- Turntable ---- */
+.face .face-fader {
+  position: absolute;
+  right: 1%;
+  bottom: 0;
+  width: 3rem;
+  height: 40%;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  touch-action: none;
+  &::-webkit-slider-runnable-track { width: 8px; height: 100%; border-radius: 4px; background: #17120e; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12); }
+  &::-webkit-slider-thumb { width: 34px; height: 18px; margin: 0 0 0 -13px; border-radius: 3px; background: linear-gradient(#f3f4f6 0 44%, #17181b 44% 56%, #9ca3af 56%); }
+  &::-moz-range-track { width: 8px; height: 100%; background: #17120e; }
+  &::-moz-range-thumb { width: 34px; height: 18px; border-radius: 3px; background: #d1d5db; }
+}
+/* Engraved brass plate */
+.face-plate {
+  padding: 0.5rem 0.875rem;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.28);
+  box-shadow: inset 0 0 0 1px rgb(240 179 94 / 0.45);
+}
+
+/* ---- CD: booklet ---- */
+[data-skin='cd'] .face-booklet {
+  background: #ffffff;
+  border-left: 12px solid #2a313b;
+  border-radius: 3px;
+  padding: 0.5rem 0.75rem;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
+}
+
+/* ---- Discman ---- */
+.discman-lid { background: #1f2430; box-shadow: 0 0 0 5px #8b94a3, 0 0 0 9px #dfe4ea, 0 14px 30px rgb(0 0 0 / 0.35); transform: scale(0.95); }
+[data-skin='discman'] .face-track { --seek-height: 12px; --seek-radius: 0; }
+
+/* ---- Cassette deck: the window where the tape turns ---- */
+.deck-window {
+  padding: 0;
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.1) 0 30%, transparent 30.3%), #0d0e11;
+  box-shadow: inset 0 4px 18px #000000, 0 0 0 5px #41454f, 0 0 0 6px rgb(255 255 255 / 0.16);
+}
+[data-skin='cassette'] .face-row .face-play { width: 4.75rem; }
+
+/* ---- Boombox: seeking is tuning ---- */
+.boombox-dial {
+  --color-slate-400: #3b2f14;
+  color: #3b2f14;
+  background: #f5e6b8;
+  border: 5px solid #23252b;
+  border-radius: 8px;
+  padding: 0.25rem 0.25rem;
+  .face-seek { min-height: 2.25rem; }
+  .face-track {
+    --seek-height: 1.75rem;
+    --seek-radius: 0;
+    background: repeating-linear-gradient(90deg, rgb(59 47 20 / 0.55) 0 1px, transparent 1px 10px) bottom / 100% 55% no-repeat;
+    overflow: visible;
+  }
+  .face-loaded { background: rgb(59 47 20 / 0.1); }
+  .face-played { background: none; border-right: 4px solid #dc2626; }
+  input::-webkit-slider-thumb { opacity: 0; }
+  input::-moz-range-thumb { opacity: 0; }
+}
+.boombox-door { border: 6px solid #23252b; border-radius: 8px; }
+
+/* ---- MiniDisc ---- */
+.minidisc-well { background: rgb(0 0 0 / 0.4); box-shadow: inset 0 4px 16px rgb(0 0 0 / 0.5); }
+.minidisc-shutter {
+  background: linear-gradient(90deg, #eef0f3, #b3b9c3);
+  border-radius: 6px 0 0 6px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.4);
+  i { position: absolute; left: 14%; top: 10%; bottom: 10%; width: 10%; border-radius: 9px; background: #8b929e; }
+}
+.face-sticker {
+  /* Paper on the plastic: its own ink */
+  --color-white: #1f2937;
+  --color-slate-300: #374151;
+  --color-slate-400: #4b5563;
+  --color-slate-700: #d6d1c0;
+  --sk-ink: #1f2937;
+  --sk-accent: #0f766e;
+  --color-primary: #0f766e;
+  background: #faf7ee;
+  border-radius: 5px;
+  padding: 0.5rem 0.75rem;
+}
+
+/* ---- Pocket player: the screen above, the wheel below ---- */
+[data-skin='pocket'] .face { padding: 0.875rem; }
+.pocket-lcd {
+  flex: 1.25 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  .face-bar { background: linear-gradient(#f4f6f9, #c9d0da); border-bottom: 1px solid #98a2b0; }
+  .face-track { --seek-height: 11px; --seek-radius: 2px; }
+  .skin-shell & [data-part='panel'] { border: 0; border-radius: 0; box-shadow: none; }
+  .face-key { height: 2.75rem; background: none; }
+  h1 { font-size: 1.05rem; white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; line-height: 1.2; }
+  [data-part='info'] { flex-direction: column; align-items: flex-start; gap: 0; > div { width: 100%; } > button { margin-left: -0.5rem; } }
+}
+.pocket-body { flex: 1 1 0; }
+.pocket-wheel {
+  position: relative;
+  width: min(100cqw, 100cqh, 23rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px #c3c9d2, 0 2px 10px rgb(0 0 0 / 0.12);
+  user-select: none;
+  .face-key { position: absolute; max-width: none; height: auto; color: #6b7482; }
+  .wheel-end { height: 34%; }
+  .pocket-centre { border-radius: 50%; background: linear-gradient(#dfe2e8, #f3f4f7); box-shadow: inset 0 0 0 1px #c3c9d2; }
+  .face-key:active { color: #1558b8; }
+}
+
+/* ---- Instant photo: the paper is the player ---- */
+[data-skin='polaroid'] .face { padding: 0.25rem 1rem 1rem; }
+.photo-paper {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  .skin-shell & [data-part='panel'] { box-shadow: none; }
+  .face-play { background: none; box-shadow: inset 0 0 0 3px currentColor; }
+}
+.photo-print { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
