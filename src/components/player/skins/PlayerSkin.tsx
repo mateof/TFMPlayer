@@ -5,6 +5,7 @@ import { formatDuration } from '@/utils/format';
 import { t } from '@/i18n';
 import { clip, playedRatio, tapeRadius, tonearmAngle, type SkinId } from './skins';
 import './skins.css';
+import './skin-themes.css';
 
 export interface SkinProps {
   cover: string | null | undefined;

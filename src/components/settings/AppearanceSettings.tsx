@@ -105,7 +105,7 @@ export function AppearanceSettings() {
             <Disc3 className="w-5 h-5 text-emerald-400" aria-hidden />
             <div>
               <p className="text-sm text-white">{t('Player skin')}</p>
-              <p className="text-xs text-slate-400">{t('How the artwork looks in the full player')}</p>
+              <p className="text-xs text-slate-400">{t('The look of the full player and its queue')}</p>
             </div>
           </div>
           <SkinGrid />

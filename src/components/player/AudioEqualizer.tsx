@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { audioPlayer } from '@/services/audio/AudioPlayerService';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { t } from '@/i18n';
 
 interface AudioEqualizerProps {
@@ -46,6 +47,7 @@ function loadStoredMode(): VisualizerMode {
 }
 
 export function AudioEqualizer({ isPlaying }: AudioEqualizerProps) {
+  const playerSkin = useSettingsStore((s) => s.playerSkin);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const freqDataRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
@@ -91,6 +93,8 @@ export function AudioEqualizer({ isPlaying }: AudioEqualizerProps) {
   // Animation loop
   useEffect(() => {
     let raf = 0;
+    // Colour of the player skin around the canvas (none: the greens below)
+    const tint = canvasRef.current ? getComputedStyle(canvasRef.current).getPropertyValue('--sk-accent').trim() : '';
 
     // Average the FFT bins covered by each third-octave band. The byte data
     // is already dB-mapped by the analyser, so averaging gives a realistic
@@ -355,13 +359,19 @@ export function AudioEqualizer({ isPlaying }: AudioEqualizerProps) {
         default:
           drawBars(ctx, width, height);
       }
+      if (tint) {
+        ctx.globalCompositeOperation = 'source-in';
+        ctx.fillStyle = tint;
+        ctx.fillRect(0, 0, width, height);
+        ctx.globalCompositeOperation = 'source-over';
+      }
 
       raf = requestAnimationFrame(draw);
     };
 
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying, isRealVisualizer]);
+  }, [isPlaying, isRealVisualizer, playerSkin]);
 
   // Resize canvas
   useEffect(() => {

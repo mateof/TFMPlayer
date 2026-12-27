@@ -1,0 +1,292 @@
+/* The rest of the full player and its queue, dressed as the chosen skin.
+
+   A skin sets a few --sk-* variables, for the player and, when it is made of
+   another material, for the panel with the queue. They are turned here into the
+   Tailwind scales the components already use (as ThemeController does for the
+   whole app), so the components don't know about skins. The plain cover sets
+   nothing and keeps the app's theme. */
+
+[data-skin]:not([data-skin='cover']),
+[data-skin]:not([data-skin='cover']) [data-part='panel'] {
+  --color-white: var(--sk-ink);
+  --color-slate-200: color-mix(in srgb, var(--sk-ink) 94%, var(--sk-bg));
+  --color-slate-300: color-mix(in srgb, var(--sk-ink) 88%, var(--sk-bg));
+  --color-slate-400: color-mix(in srgb, var(--sk-ink) 80%, var(--sk-bg));
+  --color-slate-500: color-mix(in srgb, var(--sk-ink) 74%, var(--sk-bg));
+  --color-slate-600: color-mix(in srgb, var(--sk-ink) 40%, var(--sk-bg));
+  --color-slate-700: color-mix(in srgb, var(--sk-ink) 20%, var(--sk-bg));
+  --color-slate-800: color-mix(in srgb, var(--sk-ink) 8%, var(--sk-bg));
+  --color-slate-900: var(--sk-bg);
+  --color-slate-950: var(--sk-bg);
+  --color-emerald-300: var(--sk-accent);
+  --color-emerald-400: var(--sk-accent);
+  --color-emerald-500: var(--sk-accent);
+  --color-emerald-600: var(--sk-accent);
+  /* Sliders: declared on :root, so they must be resolved again here */
+  --color-primary: var(--sk-accent);
+  --color-border: var(--color-slate-600);
+}
+
+.skin-shell:not([data-skin='cover']) {
+  --sk-key-radius: 9999px;
+  --sk-radius: 1rem;
+  background: var(--sk-shell, var(--sk-bg));
+  color: var(--sk-ink);
+  font-family: var(--sk-font, inherit);
+
+  [data-part='panel'] {
+    background: var(--sk-panel, var(--sk-bg));
+    color: var(--sk-ink);
+    font-family: var(--sk-font, inherit);
+    border-radius: var(--sk-radius);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.3);
+  }
+
+  [data-part='play'] {
+    background: var(--sk-key);
+    color: var(--sk-key-ink);
+    border-radius: var(--sk-key-radius);
+    box-shadow: 0 3px 8px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.35);
+    > div { border-color: currentColor; border-top-color: transparent; }
+  }
+
+  .bg-emerald-500.text-white:not([data-part='play']) { color: var(--sk-bg); }
+}
+
+/* Machines with real buttons: every control is a key, and play stays pressed */
+.skin-shell:is([data-skin='cassette'], [data-skin='boombox'], [data-skin='reel'], [data-skin='discman']) [data-part='controls'] {
+  gap: 0.375rem;
+  button {
+    background: var(--sk-key);
+    color: var(--sk-key-ink);
+    border-radius: var(--sk-key-radius);
+    box-shadow: 0 4px 0 rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.3);
+  }
+  button:active,
+  [data-part='play'][data-on='true'] {
+    translate: 0 3px;
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.45), inset 0 2px 5px rgb(0 0 0 / 0.35);
+  }
+  /* Shuffle and repeat switched on: a lit key */
+  .text-emerald-400 { box-shadow: inset 0 0 0 2px var(--sk-accent), 0 4px 0 rgb(0 0 0 / 0.45); }
+}
+
+/* Lists without artwork: a display or a printed text list */
+.skin-shell:is([data-skin='discman'], [data-skin='reel'], [data-skin='hifi'], [data-skin='pocket'], [data-skin='cassette']) [data-part='queue-cover'] {
+  display: none;
+}
+/* Discs: round artwork */
+.skin-shell:is([data-skin='turntable'], [data-skin='picture'], [data-skin='cd'], [data-skin='minidisc'], [data-skin='halo']) [data-part='queue-cover'] {
+  border-radius: 50%;
+}
+/* Printed lists: a line under each track */
+.skin-shell:is([data-skin='turntable'], [data-skin='sleeve'], [data-skin='cd'], [data-skin='cassette'], [data-skin='pocket'], [data-skin='boombox']) [data-queue-row] {
+  border-radius: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--sk-ink) 22%, transparent);
+}
+/* Playing track in negative, as displays and menus do */
+.skin-shell:is([data-skin='discman'], [data-skin='pocket'], [data-skin='reel'], [data-skin='hifi']) [data-queue-row][aria-current] {
+  background: var(--sk-selected, var(--sk-ink));
+  border-radius: 2px;
+  text-shadow: none;
+  --color-white: var(--sk-bg);
+  --color-slate-400: var(--sk-bg);
+  --color-slate-500: var(--sk-bg);
+  --color-slate-600: var(--sk-bg);
+  --color-emerald-400: var(--sk-bg);
+}
+
+/* ---- Turntable: walnut, brass and the paper of an inner sleeve ---- */
+[data-skin='turntable'] {
+  --sk-bg: #3d2616; --sk-ink: #f9eedd; --sk-accent: #f0b35e;
+  --sk-key: radial-gradient(circle at 35% 30%, #fbf7ef, #b3aa9b); --sk-key-ink: #2b1c10;
+  --sk-font: Georgia, 'Times New Roman', serif;
+  --sk-shell: repeating-linear-gradient(91deg, rgb(0 0 0 / 0.14) 0 2px, transparent 2px 9px, rgb(255 255 255 / 0.03) 9px 11px, transparent 11px 23px), linear-gradient(#4b2f1c, #2e1b0f);
+  [data-part='panel'] { --sk-bg: #f3e7cf; --sk-ink: #35220f; --sk-accent: #983c14; }
+}
+
+/* ---- Record and sleeve: printed cardboard ---- */
+[data-skin='sleeve'] {
+  --sk-bg: #dccba8; --sk-ink: #2a2015; --sk-accent: #96290f;
+  --sk-key: #2a2015; --sk-key-ink: #f7edd6;
+  --sk-font: 'Rockwell', 'Rokkitt', 'Roboto Slab', Georgia, serif;
+  --sk-shell: radial-gradient(circle at 50% 35%, #e9dabb, #c9b58c);
+  [data-part='panel'] { --sk-bg: #f6eedb; }
+}
+.skin-shell[data-skin='sleeve'] {
+  --sk-radius: 3px;
+  h1 { text-transform: uppercase; }
+  [data-part='queue-cover'] { border-radius: 1px; }
+}
+
+/* ---- Picture disc: grooves over the colours of the cover ---- */
+[data-skin='picture'] {
+  --sk-bg: #131217; --sk-ink: #ffffff; --sk-accent: #f9a8d4;
+  --sk-key: #ffffff; --sk-key-ink: #131217;
+  --sk-shell: #131217;
+}
+.skin-shell[data-skin='picture'] {
+  --sk-panel: rgb(10 9 13 / 0.6);
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: repeating-radial-gradient(circle at 30% 42%, transparent 0 5px, rgb(255 255 255 / 0.045) 5px 6px);
+  }
+}
+
+/* ---- CD: polished metal and the booklet of a jewel case ---- */
+[data-skin='cd'] {
+  --sk-bg: #d5dbe3; --sk-ink: #121b26; --sk-accent: #164fa5;
+  --sk-key: linear-gradient(145deg, #ffffff, #a3adba); --sk-key-ink: #121b26;
+  --sk-font: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif;
+  --sk-shell: linear-gradient(120deg, #e8ecf1, #c3ccd7 30%, #eef1f5 48%, #c6d3e4 62%, #e4dcea 78%, #cfd6df);
+  [data-part='panel'] { --sk-bg: #ffffff; }
+}
+.skin-shell[data-skin='cd'] {
+  --sk-radius: 4px;
+  [data-part='panel'] { border-left: 14px solid #2a313b; }
+}
+
+/* ---- Portable CD player: plastic and a liquid crystal display ---- */
+[data-skin='discman'] {
+  --sk-bg: #b7c0cd; --sk-ink: #141a24; --sk-accent: #133f86;
+  --sk-key: linear-gradient(#f2f4f7, #aab3c0); --sk-key-ink: #141a24;
+  --sk-shell: linear-gradient(160deg, #ced5df, #9da8b8);
+  [data-part='panel'] {
+    --sk-bg: #a9bd9f; --sk-ink: #0f1c12; --sk-accent: #0f1c12;
+    --sk-font: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  }
+}
+.skin-shell[data-skin='discman'] [data-part='panel'] {
+  border: 6px solid #2a303b;
+  box-shadow: inset 0 3px 10px rgb(0 0 0 / 0.35);
+}
+
+/* ---- Cassette: black plastic and the ruled card of the case ---- */
+[data-skin='cassette'] {
+  --sk-bg: #26282e; --sk-ink: #f7f1e3; --sk-accent: #ff9a57;
+  --sk-key: linear-gradient(#5b5f6a, #3b3e47); --sk-key-ink: #f7f1e3;
+  --sk-shell: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.025) 0 2px, transparent 2px 6px), #26282e;
+  [data-part='panel'] {
+    --sk-bg: #fbf6e6; --sk-ink: #1f2c4d; --sk-accent: #b3261a;
+    --sk-font: 'Segoe Print', 'Bradley Hand', 'Chalkboard SE', 'Comic Sans MS', cursive;
+  }
+}
+.skin-shell[data-skin='cassette'] {
+  --sk-radius: 6px;
+  --sk-key-radius: 5px;
+  [data-part='panel'] { border-top: 12px solid #ff9a57; }
+  /* Margin line of the card */
+  [role='list'] { background: linear-gradient(90deg, transparent 4rem, rgb(179 38 26 / 0.45) 4rem calc(4rem + 1px), transparent calc(4rem + 1px)); }
+}
+
+/* ---- Boombox: grey plastic, speaker grille and the dial of the tuner ---- */
+[data-skin='boombox'] {
+  --sk-bg: #b9bfca; --sk-ink: #14171d; --sk-accent: #950f0f;
+  --sk-key: linear-gradient(#4a4e59, #2a2d35); --sk-key-ink: #ffffff;
+  --sk-font: 'Arial Narrow', 'Roboto Condensed', 'Segoe UI', sans-serif;
+  --sk-shell: radial-gradient(circle, rgb(0 0 0 / 0.17) 1.5px, transparent 2px) 0 0 / 11px 11px, linear-gradient(#c9ced7, #a5acb9);
+  [data-part='panel'] { --sk-bg: #1e2026; --sk-ink: #f8ebc4; --sk-accent: #ff8b7a; }
+}
+.skin-shell[data-skin='boombox'] {
+  --sk-key-radius: 4px;
+  [data-part='panel'] { border: 5px solid #7d8492; }
+  [data-part='info'] { background: #f5e6b8; border-radius: 6px; padding: 0.5rem 1rem; box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.35); }
+}
+
+/* ---- Reel-to-reel: studio rack with wooden sides ---- */
+[data-skin='reel'] {
+  --sk-bg: #34373e; --sk-ink: #f4f2ec; --sk-accent: #fbbf24;
+  --sk-key: linear-gradient(#eceef1, #a5abb5); --sk-key-ink: #1f2430;
+  --sk-shell: linear-gradient(90deg, #6b4a2f 0 12px, transparent 12px calc(100% - 12px), #6b4a2f calc(100% - 12px)), repeating-linear-gradient(0deg, rgb(255 255 255 / 0.03) 0 1px, transparent 1px 3px), #34373e;
+  [data-part='panel'] {
+    --sk-bg: #14130f; --sk-ink: #ffcf70; --sk-accent: #ffcf70;
+    --sk-font: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  }
+}
+.skin-shell[data-skin='reel'] {
+  --sk-key-radius: 4px;
+  --sk-radius: 6px;
+}
+
+/* ---- MiniDisc: translucent coloured plastic ---- */
+[data-skin='minidisc'] {
+  --sk-bg: #073a35; --sk-ink: #effffb; --sk-accent: #5eead4;
+  --sk-key: linear-gradient(145deg, #f3f4f6, #b8bec8); --sk-key-ink: #073a35;
+  --sk-shell: linear-gradient(115deg, rgb(255 255 255 / 0.1) 0 32%, transparent 32.2%), linear-gradient(160deg, #0b5a51, #042723);
+}
+.skin-shell[data-skin='minidisc'] {
+  --sk-radius: 10px;
+  --sk-key-radius: 14px;
+  --sk-panel: rgb(3 28 25 / 0.55);
+  [data-part='panel'] { outline: 1px solid rgb(255 255 255 / 0.2); }
+}
+
+/* ---- Hi-fi: black front and a fluorescent display ---- */
+[data-skin='hifi'] {
+  --sk-bg: #1b1c21; --sk-ink: #eceef1; --sk-accent: #3ee6a1;
+  --sk-key: conic-gradient(#d5d9df, #878d98, #d5d9df, #878d98, #d5d9df); --sk-key-ink: #14151a;
+  --sk-shell: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.022) 0 1px, transparent 1px 3px), linear-gradient(#26282e, #131418);
+  [data-part='panel'] {
+    --sk-bg: #05140e; --sk-ink: #86f7c8; --sk-accent: #86f7c8;
+    --sk-font: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  }
+}
+.skin-shell[data-skin='hifi'] {
+  --sk-radius: 6px;
+  [data-part='panel'] { border: 3px solid #0b0c0f; text-shadow: 0 0 8px rgb(62 230 161 / 0.45); }
+}
+
+/* ---- Pocket player: white plastic, click wheel and a menu ---- */
+[data-skin='pocket'] {
+  --sk-bg: #e9ebef; --sk-ink: #171b22; --sk-accent: #1558b8;
+  --sk-key: #dfe3e9; --sk-key-ink: #3d4552;
+  --sk-font: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif;
+  --sk-shell: linear-gradient(#f8f9fb, #dcdfe5);
+  [data-part='panel'] { --sk-bg: #ffffff; --sk-selected: linear-gradient(#3c86e6, #1558b8); }
+}
+.skin-shell[data-skin='pocket'] {
+  --sk-radius: 8px;
+  [data-part='panel'] { border: 5px solid #14171d; }
+  [data-part='controls'] {
+    background: #ffffff;
+    border-radius: 9999px;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.18), inset 0 0 0 1px #cbd0d8;
+  }
+  [data-part='play'] { box-shadow: inset 0 0 0 1px #c3c9d2; }
+}
+
+/* ---- Instant photo: a cork board with notes ---- */
+[data-skin='polaroid'] {
+  --sk-bg: #cfa471; --sk-ink: #24160a; --sk-accent: #6b1d08;
+  --sk-key: #fffdf6; --sk-key-ink: #24160a;
+  --sk-font: 'Segoe Print', 'Bradley Hand', 'Chalkboard SE', 'Comic Sans MS', cursive;
+  --sk-shell: radial-gradient(circle at 20% 30%, rgb(90 52 20 / 0.3) 1px, transparent 2px) 0 0 / 13px 17px, radial-gradient(circle at 70% 60%, rgb(255 238 205 / 0.35) 1px, transparent 2px) 0 0 / 19px 11px, #cfa471;
+  [data-part='panel'] { --sk-bg: #fffdf6; --sk-ink: #27303f; --sk-accent: #a5330f; }
+}
+.skin-shell[data-skin='polaroid'] {
+  --sk-radius: 2px;
+  [data-part='queue-cover'] {
+    border-radius: 1px;
+    border: 3px solid #ffffff;
+    border-bottom-width: 8px;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+    rotate: -4deg;
+  }
+  [data-queue-row]:nth-child(even) [data-part='queue-cover'] { rotate: 3deg; }
+}
+
+/* ---- Halo: light in the dark ---- */
+[data-skin='halo'] {
+  --sk-bg: #070814; --sk-ink: #f4f7ff; --sk-accent: #67e8f9;
+  --sk-key: #67e8f9; --sk-key-ink: #06222a;
+}
+.skin-shell[data-skin='halo'] {
+  --sk-radius: 1.5rem;
+  --sk-panel: rgb(7 8 20 / 0.6);
+  [data-part='panel'] { box-shadow: 0 0 0 1px rgb(103 232 249 / 0.4), 0 0 40px rgb(103 232 249 / 0.15); }
+  [data-part='play'] { box-shadow: 0 0 28px rgb(103 232 249 / 0.6); }
+}

@@ -36,7 +36,7 @@ import { cacheService } from '@/services/cache/CacheService';
 import { AudioEqualizer } from './AudioEqualizer';
 import { PlayerSkin } from './skins/PlayerSkin';
 import { SkinPickerDialog } from './skins/SkinPicker';
-import { resolveSkin } from './skins/skins';
+import { resolveSkin, showsAmbient } from './skins/skins';
 import { QueueList } from './QueueList';
 import { SleepTimerButton } from './SleepTimerButton';
 import { useAudiobookSession } from '@/services/audiobooks/AudiobookPlayback';
@@ -426,6 +426,7 @@ export function PlayerOverlay() {
       duration={duration}
     />
   );
+  const ambient = ambientBackground && cover && showsAmbient(skin);
   const skinPicker = showSkinPicker && <SkinPickerDialog cover={cover} onClose={() => setShowSkinPicker(false)} />;
 
   if (isDesktop) {
@@ -446,16 +447,19 @@ export function PlayerOverlay() {
 
     return (
       <div
-        className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-white overflow-hidden animate-in fade-in duration-200"
+        data-skin={skin}
+        className="skin-shell fixed inset-0 z-50 flex flex-col bg-slate-950 text-white overflow-hidden animate-in fade-in duration-200"
         role="dialog"
         aria-modal="true"
         aria-label={t('Now playing')}
       >
         {/* Ambient background from the cover */}
-        {ambientBackground && cover && (
+        {ambient && (
           <img src={cover} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover scale-125 blur-3xl opacity-35 pointer-events-none" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/30 via-slate-950/70 to-slate-950 pointer-events-none" aria-hidden />
+        {showsAmbient(skin) && (
+          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/30 via-slate-950/70 to-slate-950 pointer-events-none" aria-hidden />
+        )}
 
         <header className="relative flex items-center gap-3 px-8 h-16 shrink-0">
           <button
@@ -499,7 +503,7 @@ export function PlayerOverlay() {
           <section className="min-h-0 flex flex-col items-center justify-center gap-6" aria-label={t('Player')}>
             <div className="relative w-full max-w-[min(50vh,32rem)] aspect-square">{artwork}</div>
 
-            <div className="w-full max-w-2xl text-center">
+            <div data-part="info" className="w-full max-w-2xl text-center">
               <h1 className="text-3xl 2xl:text-4xl font-bold tracking-tight truncate" title={currentTrack.fileName}>
                 {tags?.title || currentTrack.title || currentTrack.fileName}
               </h1>
@@ -543,7 +547,7 @@ export function PlayerOverlay() {
               </div>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div data-part="controls" className="flex items-center gap-4">
               <button
                 onClick={toggleShuffle}
                 aria-pressed={shuffle}
@@ -570,6 +574,8 @@ export function PlayerOverlay() {
                 disabled={isLoading}
                 aria-label={isPlaying ? t('Pause') : t('Play')}
                 title={t('Play/Pause (Space)')}
+                data-part="play"
+                data-on={isPlaying}
                 className="w-20 h-20 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-transform disabled:opacity-60"
               >
                 {isLoading ? (
@@ -611,7 +617,7 @@ export function PlayerOverlay() {
           </section>
 
           {/* Right: queue / details / visualizer */}
-          <section className="min-h-0 flex flex-col rounded-3xl bg-white/[0.06] backdrop-blur-xl ring-1 ring-white/10 overflow-hidden">
+          <section data-part="panel" className="min-h-0 flex flex-col rounded-3xl bg-white/[0.06] backdrop-blur-xl ring-1 ring-white/10 overflow-hidden">
             <div role="tablist" aria-label={t('Player panels')} className="flex gap-1 p-2 border-b border-white/10">
               {tabs.map((tab) => (
                 <button
@@ -619,7 +625,7 @@ export function PlayerOverlay() {
                   role="tab"
                   aria-selected={desktopTab === tab.key}
                   onClick={() => setDesktopTab(tab.key)}
-                  className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm transition-colors ${
+                  className={`flex-1 flex items-center justify-center gap-2 px-2 py-2 rounded-xl text-sm whitespace-nowrap transition-colors ${
                     desktopTab === tab.key ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-white hover:bg-white/5'
                   }`}
                 >
@@ -660,14 +666,15 @@ export function PlayerOverlay() {
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex flex-col bg-gradient-to-b from-slate-800 to-slate-900 safe-area-top safe-area-bottom overscroll-none"
+      data-skin={skin}
+      className="skin-shell fixed inset-0 z-50 flex flex-col bg-gradient-to-b from-slate-800 to-slate-900 safe-area-top safe-area-bottom overscroll-none"
       style={{
         transform: dismissDragY > 0 ? `translateY(${dismissDragY}px)` : undefined,
         opacity: dismissDragY > 0 ? Math.max(0.6, 1 - dismissDragY / 600) : undefined,
         transition: dismissDragging ? 'none' : 'transform 0.2s ease-out, opacity 0.2s ease-out'
       }}
     >
-      {ambientBackground && cover && (
+      {ambient && (
         <>
           <img
             src={cover}
@@ -745,7 +752,7 @@ export function PlayerOverlay() {
       </header>
 
       {showQueue ? (
-        <div className="flex-1 min-h-0 flex flex-col px-2">
+        <div data-part="panel" className={`flex-1 min-h-0 flex flex-col px-2 ${skin === 'cover' ? '' : 'mx-3 mb-3 py-2'}`}>
           <QueueList coverArts={coverArts} active={showQueue} />
         </div>
       ) : (
@@ -805,6 +812,7 @@ export function PlayerOverlay() {
 
                 {/* Back - Equalizer or Metadata */}
                 <div
+                  data-part="panel"
                   className="absolute inset-0 bg-slate-700 rounded-2xl shadow-2xl overflow-hidden"
                   style={{
                     backfaceVisibility: 'hidden',
@@ -891,7 +899,7 @@ export function PlayerOverlay() {
           </div>
 
           {/* Track Info */}
-          <div className="px-8 flex items-center gap-2">
+          <div data-part="info" className="mx-4 px-4 flex items-center gap-2">
             {/* Same width as the heart, so the title stays centred */}
             <span className="w-9 shrink-0" aria-hidden />
             <div className="flex-1 min-w-0 text-center">
@@ -962,7 +970,7 @@ export function PlayerOverlay() {
                 </button>
               </div>
             )}
-            <div className="flex items-center justify-between">
+            <div data-part="controls" className="flex items-center justify-between">
               <button
                 onClick={toggleShuffle}
                 className={`p-3 transition-colors ${
@@ -982,6 +990,8 @@ export function PlayerOverlay() {
               <button
                 onClick={togglePlayPause}
                 disabled={isLoading}
+                data-part="play"
+                data-on={isPlaying}
                 className="w-16 h-16 bg-emerald-500 hover:bg-emerald-400 rounded-full flex items-center justify-center text-white transition-colors disabled:opacity-50"
               >
                 {isLoading ? (
