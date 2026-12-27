@@ -49,9 +49,9 @@ describe('player skins', () => {
     expect([1, 1.06, 0.92].map(tempoLabel)).toEqual(['0%', '+6%', '−8%']);
   });
 
-  it('turns compact discs as fast as the real ones', () => {
-    expect(Math.round(discRpm(0))).toBe(477);
-    expect(Math.round(discRpm(1))).toBe(206);
+  it('turns compact discs at half the real speed, slower towards the end', () => {
+    expect(Math.round(discRpm(0))).toBe(239);
+    expect(Math.round(discRpm(1))).toBe(103);
   });
 
   it('lights the bars of a digit', () => {

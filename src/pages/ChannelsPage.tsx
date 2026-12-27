@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, Star, Radio, FolderOpen, ChevronRight, HardDrive, X, Share2, ServerCog, BookAudio } from 'lucide-react';
 import { Header } from '@/components/layout/Header';
+import { useCompactOnScroll } from '@/hooks/useCompactOnScroll';
 import { ChannelAvatar } from '@/components/channels/ChannelAvatar';
 import { Input } from '@/components/common/Input';
 import { LoadingScreen } from '@/components/common/Spinner';
@@ -61,23 +62,11 @@ export function ChannelsPage() {
   }, [channelsQuery.isError, channelsQuery.data, addToast]);
 
   // Scroll state for compact header
-  const [isScrolled, setIsScrolled] = useState(false);
   const [searchExpanded, setSearchExpanded] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const searchRowRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-
-  // Scroll detection
-  useEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-
-    const handleScroll = () => {
-      setIsScrolled(container.scrollTop > 20);
-    };
-
-    container.addEventListener('scroll', handleScroll, { passive: true });
-    return () => container.removeEventListener('scroll', handleScroll);
-  }, [loading]);
+  const isScrolled = useCompactOnScroll(scrollContainerRef, searchRowRef);
 
   // Focus search input when expanded
   useEffect(() => {
@@ -136,7 +125,7 @@ export function ChannelsPage() {
       <div className="sticky top-0 z-10 bg-slate-900">
         {/* Search - full when not scrolled or when expanded */}
         {(!isScrolled || searchExpanded) && (
-          <div className="px-4 py-3 flex items-center gap-2">
+          <div ref={searchRowRef} className="px-4 py-3 flex items-center gap-2">
             <div className="flex-1">
               <Input
                 ref={searchInputRef}
