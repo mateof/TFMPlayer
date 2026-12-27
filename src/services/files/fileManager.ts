@@ -10,6 +10,7 @@ import { getV1Api, peekV1Api, type ApiClient } from '@/services/api/v1';
 import type { ApiFileDto, BrowseQuery, TransferAcceptedDto } from '@/services/api/v1';
 import type { ServerFeature } from '@/services/server/capabilities';
 import type { ChannelFile, FileCategory } from '@/types/models';
+import { forgetFolderPaths, searchChannelTree } from './channelSearch';
 
 export type ManageKind = 'channel' | 'local' | 'share';
 
@@ -253,6 +254,16 @@ export function createChannelTarget(channelId: string, features: ReadonlySet<str
 
     async list(location, page, params, signal) {
       const client = await api();
+      if (params.search) {
+        const { search, ...query } = toQuery(page, params);
+        const found = await searchChannelTree(client, channelId, location || undefined, search!, { ...query, collectionId }, signal);
+        return {
+          files: found.items.map((dto) => apiFileToChannelFile(dto, kind)),
+          totalCount: found.page.totalItems,
+          hasMore: found.page.hasNext,
+          currentPath: found.path
+        };
+      }
       const { contents, page: info } = await client.files.list(
         channelId,
         { ...toQuery(page, params), folderId: location || undefined, path: location ? undefined : '/', collectionId },
@@ -273,6 +284,7 @@ export function createChannelTarget(channelId: string, features: ReadonlySet<str
     async rename(file, newName) {
       if (!operations.has('rename')) unsupported();
       await (await api()).files.rename(channelId, file.id, { newName });
+      forgetFolderPaths();
     },
     async remove(files) {
       if (!operations.has('delete')) unsupported();
@@ -284,6 +296,7 @@ export function createChannelTarget(channelId: string, features: ReadonlySet<str
     },
     async move(files, target) {
       if (!operations.has('move')) unsupported();
+      forgetFolderPaths();
       return (await api()).files.move(channelId, { ids: fileIds(files), ...channelTargetBody(target) });
     },
     async upload(ctx, file, options) {

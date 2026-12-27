@@ -2,6 +2,7 @@ import { apiClient } from './client';
 import { getV1Api } from './v1';
 import { serverCapabilities } from '@/services/server/capabilities';
 import { apiFileToChannelFile } from '@/services/files/fileManager';
+import { searchChannelTree } from '@/services/files/channelSearch';
 import type {
   Channel,
   ChannelDetail,
@@ -59,11 +60,25 @@ export const channelsApi = {
     // the mobile 'audio_folders'), and entries carry the v1 media URLs
     if (await serverCapabilities.has('files.content')) {
       const v1 = await getV1Api();
+      // A text search covers the subfolders too
+      if (params?.search) {
+        const { items, page } = await searchChannelTree(v1, String(id), folderId, params.search, {
+          filter: 'audio',
+          page: params.page,
+          pageSize: params.pageSize,
+          sortBy: params.sortBy,
+          sortDescending: params.sortDesc
+        });
+        return {
+          files: items.map((dto) => apiFileToChannelFile(dto, 'channel')),
+          totalCount: page.totalItems,
+          hasMore: page.hasNext
+        };
+      }
       const { contents, page } = await v1.files.list(String(id), {
         folderId: folderId || undefined,
         path: folderId ? undefined : '/',
         filter: 'audio',
-        search: params?.search || undefined,
         page: params?.page,
         pageSize: params?.pageSize,
         sortBy: params?.sortBy,

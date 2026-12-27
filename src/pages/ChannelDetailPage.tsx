@@ -97,6 +97,8 @@ export function ChannelDetailPage() {
   const openFolder = (folder: FolderBreadcrumb) => {
     const params = new URLSearchParams(searchParams);
     params.set('folder', folder.id);
+    // A folder found by a search opens with all its files, not filtered by the same text
+    params.delete('search');
     params.set('path', encodeURIComponent(JSON.stringify([...folderPath, folder])));
     setSearchParams(params);
   };
